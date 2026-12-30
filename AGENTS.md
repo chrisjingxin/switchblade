@@ -96,3 +96,11 @@ Open PRs against `dev`. Never push to `dev` or `production`, and never merge wit
 3. `./scripts/store.sh dead` and `./scripts/store.sh lint` report nothing.
 4. `./.build/switchblade --demo --motion-trace` passes.
 5. Changes to `libs/plugin/`, `plugins/wasm/` or an example plugin: rebuild the affected plugins with `./scripts/build-plugin.sh`.
+
+## Fork Conventions
+
+Read [docs/CUSTOM_FORK.md](docs/CUSTOM_FORK.md) before adding custom features or syncing `upstream/dev`:
+
+- **Isolate customizations** in `src/custom/`, `libs/ui/mac/custom_*.h`, and `scripts/custom-*.sh`, keeping upstream edits to thin 1–5 line hooks.
+- **Upstream-first**: if `anomalyco/switchblade` ships native support overlapping a custom feature (e.g. official Chinese/i18n or colored icons), prefer upstream and retire our duplicate code and hooks.
+- **Permanent macOS install**: for daily use after building/syncing, install to `/Applications/Switchblade.app` with `./scripts/custom-install-app.sh` (persistent local signing, never ad-hoc `./scripts/run.sh`).
