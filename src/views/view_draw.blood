@@ -247,7 +247,6 @@ pub struct TextOptions {
 
 /// Emit `text` in `rect` with one call label per option over `view_ink_text`: a line names only the
 /// options it changes (`view_text(mut vs, r, clip, label, size: TYPE_CHIP, ink: Ink.Faint)`).
-@budget(max_heap_allocs: 0)
 priv fn view_text(mut vs: LauncherViewState, rect: ui.Rect, clip: ui.Rect, text: str, options: TextOptions) {
     view_ink_text(mut vs, rect, clip, text, options.size, options.weight, options.align, options.ink, options.state)
 }

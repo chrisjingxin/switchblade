@@ -201,10 +201,13 @@ priv fn view_emit_widget_text(mut vs: LauncherViewState, aw: ActiveWidget, r: ui
         view_ink_text(mut vs, ui.Rect { x, y: ty, w: bw, h: 20.0 }, full_clip, badge, TYPE_LABEL, w_u8, 0, if aw.ongoing { Ink.Title } else { Ink.Quiet }, State.Rest)
         x = x + bw + 8.0
     }
+    let is_wx_zh = (aw.kind is WidgetKind.Weather) && vs.lang == UiLang.ZhCN
     let title_w = view_text_w(aw.title, TYPE_LABEL, 1) + 2.0
-    let det_w = if aw.detail.len() > 0 { view_text_w(aw.detail, TYPE_LABEL, 0) + 2.0 } else { 0.0 }
+    let det_txt = if is_wx_zh { l10n_weather_cond(vs.lang, aw.detail) } else { aw.detail.clone() }
+    let det_w = if det_txt.len() > 0 { view_text_w(det_txt, TYPE_LABEL, 0) + 2.0 } else { 0.0 }
     let trail = widget_live_trail(aw, now_s)
-    let trail_w = if trail.len() > 0 { view_text_w(trail, TYPE_UI, 0) + 2.0 } else { 0.0 }
+    let trail_txt = if is_wx_zh { l10n_weather_city(vs.lang, trail) } else { trail.clone() }
+    let trail_w = if trail_txt.len() > 0 { view_text_w(trail_txt, TYPE_UI, 0) + 2.0 } else { 0.0 }
     let lead_w = title_w + (if det_w > 0.0 { 6.0 + det_w } else { 0.0 })
     let avail = right_edge - x
     // A quote must never drop its amount, currency or age, even in the third slot.
@@ -222,9 +225,17 @@ priv fn view_emit_widget_text(mut vs: LauncherViewState, aw: ActiveWidget, r: ui
     let title_r = ui.Rect { x, y: ty, w: std.num.min(title_w, avail), h: 20.0 }
     view_ink_text(mut vs, title_r, full_clip, aw.title, TYPE_LABEL, 1, 0, if focused { Ink.Title } else { Ink.Text }, State.Selected)
     if show_det {
-        view_ink_text(mut vs, title_r.offset(title_r.w + 6.0, 0.0).with_w(det_w), full_clip, aw.detail, TYPE_LABEL, 0, 0, Ink.Quiet, State.Rest)
+        if is_wx_zh {
+            view_ink_text_raw(mut vs, title_r.offset(title_r.w + 6.0, 0.0).with_w(det_w), full_clip, det_txt, TYPE_LABEL, 0, 0, Ink.Quiet, State.Rest)
+        } else {
+            view_ink_text(mut vs, title_r.offset(title_r.w + 6.0, 0.0).with_w(det_w), full_clip, aw.detail, TYPE_LABEL, 0, 0, Ink.Quiet, State.Rest)
+        }
     }
     if show_trail {
-        view_ink_text(mut vs, ui.Rect { x: right_edge - trail_w, y: ty + 0.5, w: trail_w, h: 19.0 }, full_clip, trail, TYPE_UI, 0, 2, Ink.Faint, State.Rest)
+        if is_wx_zh {
+            view_ink_text_raw(mut vs, ui.Rect { x: right_edge - trail_w, y: ty + 0.5, w: trail_w, h: 19.0 }, full_clip, trail_txt, TYPE_UI, 0, 2, Ink.Faint, State.Rest)
+        } else {
+            view_ink_text(mut vs, ui.Rect { x: right_edge - trail_w, y: ty + 0.5, w: trail_w, h: 19.0 }, full_clip, trail, TYPE_UI, 0, 2, Ink.Faint, State.Rest)
+        }
     }
 }

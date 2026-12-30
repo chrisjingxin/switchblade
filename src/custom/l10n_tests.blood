@@ -117,3 +117,56 @@ test "TextMeasure.ZhCN measures translated Chinese text instead of English" {
         }
     }
 }
+
+test "Widgets and Weather static and dynamic translations" {
+    // Widgets customizer chrome & rows
+    assert l10n_ui_text(UiLang.ZhCN, "Up to 3 on Root") == "主面板最多显示 3 个"
+    assert l10n_ui_text(UiLang.ZhCN, "Preview") == "预览"
+    assert l10n_ui_text(UiLang.ZhCN, "No widgets on Root") == "主面板暂无小组件"
+    assert l10n_ui_text(UiLang.ZhCN, "Live Weather") == "实时天气"
+    assert l10n_ui_text(UiLang.ZhCN, "Open Weather to set a location · Updates every 15 minutes on Root") == "打开天气设置位置 · 主面板每 15 分钟更新"
+    assert l10n_ui_text(UiLang.ZhCN, "Price · AAPL") == "行情价格 · AAPL"
+    assert l10n_ui_text(UiLang.ZhCN, "Type a stock or crypto symbol above to change it · Move up to show") == "在上方输入股票或加密货币代码即可切换 · 上移以显示"
+
+    // Widget toasts
+    assert l10n_ui_text(UiLang.ZhCN, "Hidden Live Weather widget") == "已隐藏 实时天气 小组件"
+    assert l10n_ui_text(UiLang.ZhCN, "Enabled Live Weather widget") == "已启用 实时天气 小组件"
+    assert l10n_ui_text(UiLang.ZhCN, "Enabled Price · AAPL · Move up to show") == "已启用 行情价格 · AAPL · 上移以显示"
+    assert l10n_ui_text(UiLang.ZhCN, "Moved Live Weather") == "已移动 实时天气"
+    assert l10n_ui_text(UiLang.ZhCN, "Follow BTC on Root") == "在主面板关注 BTC"
+    assert l10n_ui_text(UiLang.ZhCN, "Following BTC") == "已关注 BTC"
+
+    // Widget strip
+    assert l10n_ui_text(UiLang.ZhCN, "Join Meet") == "加入 Meet"
+    assert l10n_ui_text(UiLang.ZhCN, "Now · 15m left") == "进行中 · 剩余 15m"
+    assert l10n_ui_text(UiLang.ZhCN, "In 15m") == "15m后"
+    assert l10n_ui_text(UiLang.ZhCN, "In the Loop") == "In the Loop"
+    assert l10n_ui_text(UiLang.ZhCN, "2 working") == "2 个运行中"
+    assert l10n_ui_text(UiLang.ZhCN, "3 turns") == "3 轮对话"
+    assert l10n_ui_text(UiLang.ZhCN, "2 laps") == "2 次计次"
+    assert l10n_ui_text(UiLang.ZhCN, "Image 1920×1080") == "图片 1920×1080"
+    assert l10n_ui_text(UiLang.ZhCN, "Open Weather") == "打开天气"
+
+    // Weather view & widget
+    assert l10n_ui_text(UiLang.ZhCN, "Partly Cloudy") == "局部多云"
+    assert l10n_ui_text(UiLang.ZhCN, "Feels like") == "体感温度"
+    assert l10n_ui_text(UiLang.ZhCN, "Humidity") == "湿度"
+    assert l10n_ui_text(UiLang.ZhCN, "Wind") == "风速"
+    assert l10n_ui_text(UiLang.ZhCN, " km/h NW") == " km/h 西北"
+    assert l10n_ui_text(UiLang.ZhCN, "H 68°  L 52°") == "最高 68°  最低 52°"
+    assert l10n_ui_text(UiLang.ZhCN, "Thu") == "周四"
+    assert l10n_ui_text(UiLang.ZhCN, "Switch to Celsius (°C)") == "切换为摄氏度 (°C)"
+    assert l10n_ui_text(UiLang.ZhCN, "Location not found: Mars") == "未找到位置：Mars"
+    assert l10n_ui_text(UiLang.ZhCN, "65°F Partly Cloudy · H:68°F L:52°F · San Francisco") == "65°F 局部多云 · 最高 68°F 最低 52°F · 旧金山"
+    assert l10n_ui_text(UiLang.ZhCN, "65°F Clear · H:68°F L:52°F · Chengdu") == "65°F 晴朗 · 最高 68°F 最低 52°F · 成都"
+
+    // Disambiguate weather "Clear" from footer "Clear" button and localize cities
+    assert l10n_weather_cond(UiLang.ZhCN, "Clear") == "晴朗"
+    assert l10n_weather_cond(UiLang.En, "Clear") == "Clear"
+    assert l10n_ui_text(UiLang.ZhCN, "Clear") == "清空"
+    assert l10n_weather_city(UiLang.ZhCN, "Chengdu") == "成都"
+    assert l10n_weather_city(UiLang.ZhCN, "Chengdu Shi") == "成都"
+    assert l10n_weather_city(UiLang.ZhCN, "San Francisco") == "旧金山"
+    assert l10n_weather_city(UiLang.En, "Chengdu") == "Chengdu"
+    assert l10n_weather_city(UiLang.ZhCN, "Smallville") == "Smallville"
+}

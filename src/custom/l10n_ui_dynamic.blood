@@ -187,6 +187,9 @@ priv fn l10n_ui_dynamic(raw: str) -> Option<str> {
         return .Some("已移除 $x")
     }
     if l10n_strip_prefix(raw, "Hidden ") is .Some(x) {
+        if l10n_strip_suffix(x, " widget") is .Some(name) {
+            return .Some("已隐藏 ${l10n_ui_text(UiLang.ZhCN, name)} 小组件")
+        }
         return .Some("已隐藏 $x")
     }
     if l10n_strip_prefix(raw, "Pinned ") is .Some(x) {
@@ -245,6 +248,122 @@ priv fn l10n_ui_dynamic(raw: str) -> Option<str> {
     }
     if l10n_strip_prefix(raw, "Same keys as ") is .Some(x) {
         return .Some("与 $x 快捷键冲突")
+    }
+
+    // Widgets & Price dynamic strings
+    if l10n_strip_prefix(raw, "Price · ") is .Some(sym) {
+        return .Some("行情价格 · $sym")
+    }
+    if l10n_strip_prefix(raw, "Follow ") is .Some(rest) {
+        if l10n_strip_suffix(rest, " on Root") is .Some(sym) {
+            return .Some("在主面板关注 $sym")
+        }
+    }
+    if l10n_strip_suffix(raw, " · Crypto · USD") is .Some(name) {
+        return .Some("$name · 加密货币 · USD")
+    }
+    if l10n_strip_prefix(raw, "Following ") is .Some(rest) {
+        if l10n_strip_suffix(rest, " · Move Price up in Widgets to show it") is .Some(sym) {
+            return .Some("已关注 $sym · 在小组件中将行情上移以显示")
+        }
+        return .Some("已关注 $rest")
+    }
+    if l10n_strip_prefix(raw, "Enabled ") is .Some(rest) {
+        if l10n_strip_suffix(rest, " · Move up to show") is .Some(name) {
+            return .Some("已启用 ${l10n_ui_text(UiLang.ZhCN, name)} · 上移以显示")
+        }
+        if l10n_strip_suffix(rest, " widget") is .Some(name) {
+            return .Some("已启用 ${l10n_ui_text(UiLang.ZhCN, name)} 小组件")
+        }
+    }
+    if l10n_strip_prefix(raw, "Moved ") is .Some(name) {
+        return .Some("已移动 ${l10n_ui_text(UiLang.ZhCN, name)}")
+    }
+    if l10n_strip_suffix(raw, " · Move up to show") is .Some(base) {
+        return .Some("${l10n_ui_text(UiLang.ZhCN, base)} · 上移以显示")
+    }
+    if l10n_strip_suffix(raw, " plugin") is .Some(pack) {
+        return .Some("$pack 插件")
+    }
+
+    // Widget strip card dynamic strings
+    if l10n_strip_prefix(raw, "Now · ") is .Some(rest) {
+        if l10n_strip_suffix(rest, " left") is .Some(dur) {
+            return .Some("进行中 · 剩余 $dur")
+        }
+    }
+    if l10n_strip_prefix(raw, "In ") is .Some(dur) {
+        if dur.len() >= 2 {
+            let b0 = dur.byte(0)
+            let bl = dur.byte(dur.len() - 1)
+            if b0 >= '0' && b0 <= '9' && (bl == 'm' || bl == 'h') {
+                return .Some("${dur}后")
+            }
+        }
+    }
+    if l10n_strip_suffix(raw, " working") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个运行中") }
+    }
+    if l10n_strip_suffix(raw, " turns") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 轮对话") }
+    }
+    if l10n_strip_suffix(raw, " laps") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 次计次") }
+    }
+    if l10n_strip_prefix(raw, "Image ") is .Some(dim) {
+        if dim.len() > 0 && dim.byte(0) >= '0' && dim.byte(0) <= '9' {
+            return .Some("图片 $dim")
+        }
+    }
+    if l10n_strip_prefix(raw, "Reminder due · ") is .Some(t) {
+        return .Some("提醒到期 · $t")
+    }
+    if l10n_strip_prefix(raw, "Alarm · ") is .Some(t) {
+        return .Some("闹钟 · $t")
+    }
+    if l10n_strip_prefix(raw, "Timer finished · ") is .Some(d) {
+        return .Some("计时结束 · $d")
+    }
+
+    // Weather dynamic strings
+    if l10n_strip_prefix(raw, "H ") is .Some(rest) {
+        if find_sub_from(rest, "  L ", 0) is .Some(sep) {
+            let hi = rest[0..sep]
+            let lo = rest[sep + 4..rest.len()]
+            return .Some("最高 $hi  最低 $lo")
+        }
+    }
+    if l10n_strip_prefix(raw, "Location not found: ") is .Some(city) {
+        return .Some("未找到位置：$city")
+    }
+    if find_sub_from(raw, " · H:", 0) is .Some(sep) {
+        if find_sub_from(raw, " ", 0) is .Some(sp) && sp < sep {
+            let temp = raw[0..sp]
+            let cond = raw[sp + 1..sep]
+            let rest = raw[sep + 6..raw.len()]
+            if find_sub_from(rest, " L:", 0) is .Some(lsp) {
+                let hi = rest[0..lsp]
+                let tail = rest[lsp + 3..rest.len()]
+                let cond_zh = if cond == "Clear" {
+                    "晴朗"
+                } else {
+                    match l10n_ui_modes(cond) {
+                        .Some(zh) => zh
+                        .None => cond.clone()
+                    }
+                }
+                if find_sub_from(tail, " · ", 0) is .Some(csep) {
+                    let lo = tail[0..csep]
+                    let city = tail[csep + 4..tail.len()]
+                    let city_zh = match l10n_weather_city_opt(city) {
+                        .Some(zh) => zh
+                        .None => city.clone()
+                    }
+                    return .Some("$temp $cond_zh · 最高 $hi 最低 $lo · $city_zh")
+                }
+                return .Some("$temp $cond_zh · 最高 $hi 最低 $tail")
+            }
+        }
     }
 
     // Relative time suffixes

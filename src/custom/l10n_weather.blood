@@ -1,0 +1,182 @@
+/// Simplified Chinese (`zh-CN`) localization helpers for Weather conditions and city names,
+/// kept separate from global UI text lookup so `"Clear"` (night weather) never collides with
+/// the footer `"Clear"` (`清空`) action and city names stay scoped to Weather UI.
+namespace switchblade
+
+/// Translate a WMO weather condition string for Weather views and widgets.
+pub fn l10n_weather_cond(lang: UiLang, raw: str) -> str {
+    if lang == UiLang.En { return raw.clone() }
+    if raw == "Clear" { return "晴朗" }
+    match l10n_ui_modes(raw) {
+        .Some(zh) => zh
+        .None => raw.clone()
+    }
+}
+
+priv fn l10n_city_zh(low: str) -> Option<str> {
+    match low {
+        // Major Chinese cities (municipalities, capitals, major prefectural cities, HK/MO/TW)
+        "beijing" => .Some("北京")
+        "shanghai" => .Some("上海")
+        "guangzhou" => .Some("广州")
+        "shenzhen" => .Some("深圳")
+        "chengdu" => .Some("成都")
+        "chongqing" => .Some("重庆")
+        "hangzhou" => .Some("杭州")
+        "wuhan" => .Some("武汉")
+        "xi'an" | "xian" => .Some("西安")
+        "nanjing" => .Some("南京")
+        "tianjin" => .Some("天津")
+        "suzhou" => .Some("苏州")
+        "zhengzhou" => .Some("郑州")
+        "changsha" => .Some("长沙")
+        "dongguan" => .Some("东莞")
+        "shenyang" => .Some("沈阳")
+        "qingdao" => .Some("青岛")
+        "hefei" => .Some("合肥")
+        "foshan" => .Some("佛山")
+        "ningbo" => .Some("宁波")
+        "kunming" => .Some("昆明")
+        "dalian" => .Some("大连")
+        "fuzhou" => .Some("福州")
+        "xiamen" => .Some("厦门")
+        "harbin" => .Some("哈尔滨")
+        "jinan" => .Some("济南")
+        "wenzhou" => .Some("温州")
+        "nanning" => .Some("南宁")
+        "changchun" => .Some("长春")
+        "quanzhou" => .Some("泉州")
+        "shijiazhuang" => .Some("石家庄")
+        "guiyang" => .Some("贵阳")
+        "nanchang" => .Some("南昌")
+        "jinhua" => .Some("金华")
+        "changzhou" => .Some("常州")
+        "nantong" => .Some("南通")
+        "jiaxing" => .Some("嘉兴")
+        "taiyuan" => .Some("太原")
+        "xuzhou" => .Some("徐州")
+        "huizhou" => .Some("惠州")
+        "zhuhai" => .Some("珠海")
+        "zhongshan" => .Some("中山")
+        "taizhou" => .Some("台州")
+        "yantai" => .Some("烟台")
+        "lanzhou" => .Some("兰州")
+        "shaoxing" => .Some("绍兴")
+        "haikou" => .Some("海口")
+        "yangzhou" => .Some("扬州")
+        "wuxi" => .Some("无锡")
+        "wuhu" => .Some("芜湖")
+        "luoyang" => .Some("洛阳")
+        "weifang" => .Some("潍坊")
+        "baoding" => .Some("保定")
+        "sanya" => .Some("三亚")
+        "guilin" => .Some("桂林")
+        "dali" => .Some("大理")
+        "lijiang" => .Some("丽江")
+        "urumqi" | "ürümqi" => .Some("乌鲁木齐")
+        "hohhot" => .Some("呼和浩特")
+        "yinchuan" => .Some("银川")
+        "xining" => .Some("西宁")
+        "lhasa" => .Some("拉萨")
+        "mianyang" => .Some("绵阳")
+        "deyang" => .Some("德阳")
+        "leshan" => .Some("乐山")
+        "yibin" => .Some("宜宾")
+        "nanchong" => .Some("南充")
+        "hong kong" => .Some("香港")
+        "macau" | "macao" => .Some("澳门")
+        "taipei" => .Some("台北")
+        "kaohsiung" => .Some("高雄")
+        "taichung" => .Some("台中")
+        "tainan" => .Some("台南")
+        "hsinchu" => .Some("新竹")
+
+        // Major international cities
+        "san francisco" => .Some("旧金山")
+        "new york" | "new york city" => .Some("纽约")
+        "los angeles" => .Some("洛杉矶")
+        "seattle" => .Some("西雅图")
+        "chicago" => .Some("芝加哥")
+        "boston" => .Some("波士顿")
+        "austin" => .Some("奥斯汀")
+        "washington" => .Some("华盛顿")
+        "miami" => .Some("迈阿密")
+        "san jose" => .Some("圣何塞")
+        "san diego" => .Some("圣地亚哥")
+        "las vegas" => .Some("拉斯维加斯")
+        "london" => .Some("伦敦")
+        "paris" => .Some("巴黎")
+        "tokyo" => .Some("东京")
+        "osaka" => .Some("大阪")
+        "kyoto" => .Some("京都")
+        "sapporo" => .Some("札幌")
+        "fukuoka" => .Some("福冈")
+        "seoul" => .Some("首尔")
+        "busan" => .Some("釜山")
+        "singapore" => .Some("新加坡")
+        "bangkok" => .Some("曼谷")
+        "kuala lumpur" => .Some("吉隆坡")
+        "jakarta" => .Some("雅加达")
+        "manila" => .Some("马尼拉")
+        "ho chi minh city" => .Some("胡志明市")
+        "hanoi" => .Some("河内")
+        "sydney" => .Some("悉尼")
+        "melbourne" => .Some("墨尔本")
+        "brisbane" => .Some("布里斯班")
+        "perth" => .Some("珀斯")
+        "auckland" => .Some("奥克兰")
+        "wellington" => .Some("惠灵顿")
+        "toronto" => .Some("多伦多")
+        "vancouver" => .Some("温哥华")
+        "montreal" => .Some("蒙特利尔")
+        "berlin" => .Some("柏林")
+        "munich" => .Some("慕尼黑")
+        "frankfurt" => .Some("法兰克福")
+        "amsterdam" => .Some("阿姆斯特丹")
+        "zurich" => .Some("苏黎世")
+        "geneva" => .Some("日内瓦")
+        "rome" => .Some("罗马")
+        "milan" => .Some("米兰")
+        "madrid" => .Some("马德里")
+        "barcelona" => .Some("巴塞罗那")
+        "lisbon" => .Some("里斯本")
+        "vienna" => .Some("维也纳")
+        "prague" => .Some("布拉格")
+        "dublin" => .Some("都柏林")
+        "stockholm" => .Some("斯德哥尔摩")
+        "oslo" => .Some("奥斯陆")
+        "copenhagen" => .Some("哥本哈根")
+        "helsinki" => .Some("赫尔辛基")
+        "dubai" => .Some("迪拜")
+        "moscow" => .Some("莫斯科")
+        "istanbul" => .Some("伊斯坦布尔")
+        "cairo" => .Some("开罗")
+        "mumbai" => .Some("孟买")
+        "new delhi" => .Some("新德里")
+        "bangalore" | "bengaluru" => .Some("班加罗尔")
+        _ => .None
+    }
+}
+
+priv fn l10n_weather_city_opt(raw: str) -> Option<str> {
+    if raw.len() == 0 { return .None }
+    let low = std.text.lower(std.text.trim(raw))
+    if l10n_city_zh(low) is .Some(zh) { return .Some(zh) }
+    if l10n_strip_suffix(low, " shi") is .Some(stem) {
+        if l10n_city_zh(stem) is .Some(zh) { return .Some(zh) }
+    }
+    if l10n_strip_suffix(low, " city") is .Some(stem) {
+        if l10n_city_zh(stem) is .Some(zh) { return .Some(zh) }
+    }
+    .None
+}
+
+/// Translate common English city names (from IP geolocation, Open-Meteo `language=en`, or built-in
+/// city lists) into Simplified Chinese when `UiLang.ZhCN` is active.
+pub fn l10n_weather_city(lang: UiLang, raw: str) -> str {
+    if lang == UiLang.En || raw.len() == 0 { return raw.clone() }
+    match l10n_weather_city_opt(raw) {
+        .Some(zh) => zh
+        .None => raw.clone()
+    }
+}
