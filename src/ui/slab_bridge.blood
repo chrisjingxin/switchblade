@@ -17,12 +17,17 @@ impl ui.slab.TextSystem for SlabText {
     fn line(t: SlabText, font: ui.slab.Font, bytes: Vec<u8>, at: u32, len: u32) -> ui.slab.Ink {
         let from = at.to_u64()
         let to = from + len.to_u64()
-        let scalars: u64 = 0
-        for i: u64 in from..to {
-            if (bytes[i] & 192u8) != 128u8 { scalars = scalars + 1 }
+        let width_units: f32 = 0.0
+        let i = from
+        while i < to {
+            let b = bytes[i]
+            if (b & 192u8) != 128u8 {
+                width_units = width_units + (if b >= 224u8 { 13.5 } else { 7.4 })
+            }
+            i = i + 1
         }
         let ink = ui.slab.TextSystem.empty(t, font)
-        ink.w = 7.4 * font.effective_scale() * scalars.to_f32()
+        ink.w = width_units * font.effective_scale()
         ink
     }
 
@@ -220,6 +225,23 @@ priv fn slab_emit(decl: ui.slab.Decl, shown: ui.slab.Shown, mut vs: LauncherView
     for q in vs.slab_fb.quads { vs.buffers.quads.push(q) }
     slab_append_shapes(mut vs.buffers, vs.slab_fb)
     for r in vs.slab_fb.runs {
+        if vs.lang == UiLang.ZhCN && r.byte_len > 0 {
+            let s0 = r.byte_off.to_u64()
+            let s1 = s0 + r.byte_len.to_u64()
+            if s1 <= decl.bytes.len() {
+                if (try std.text.from_utf8_slice(decl.bytes.view_of()[s0..s1])).ok() is .Some(raw_s) {
+                    if raw_s.len() > 0 {
+                        let tr = l10n_ui_text(vs.lang, raw_s)
+                        if tr != raw_s {
+                            let off = vs.text.len().to_u32()
+                            vs.text.push_str(tr)
+                            vs.buffers.runs.push(ui.TextRun { byte_off: off, byte_len: tr.len().to_u32(), ..r })
+                            continue
+                        }
+                    }
+                }
+            }
+        }
         vs.buffers.runs.push(ui.TextRun { byte_off: r.byte_off + text_base, ..r })
     }
     for ic in vs.slab_fb.icons {

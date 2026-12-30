@@ -1,0 +1,154 @@
+/// Simplified Chinese (`zh-CN`) localization core: language toggle enum, TextMeasure forwarding
+/// layer, safe mode-name lookup, and dispatcher across isolated translation tables.
+namespace switchblade
+
+@derive(Eq, Copy)
+pub enum UiLang {
+    ZhCN,
+    En,
+}
+
+pub fn UiLang.from_slug(raw: str) -> Option<UiLang> {
+    let s = std.text.lower(std.text.trim(raw))
+    match s {
+        "zh" | "zh-cn" | "zh_cn" | "zh-hans" | "cn" | "chinese" => .Some(.ZhCN)
+        "en" | "en-us" | "en_us" | "en-gb" | "en_gb" | "english" => .Some(.En)
+        _ => .None
+    }
+}
+
+@budget(max_heap_allocs: 0)
+pub fn UiLang.slug(l: UiLang) -> str {
+    match l {
+        .ZhCN => "zh-CN"
+        .En => "en"
+    }
+}
+
+@budget(max_heap_allocs: 0)
+pub fn UiLang.label(l: UiLang) -> str {
+    match l {
+        .ZhCN => "简体中文"
+        .En => "English"
+    }
+}
+
+@budget(max_heap_allocs: 0)
+pub fn UiLang.toggle(l: UiLang) -> UiLang {
+    match l {
+        .ZhCN => .En
+        .En => .ZhCN
+    }
+}
+
+/// Look up a Simplified Chinese translation without cloning when no translation matches.
+priv fn l10n_ui_text_opt(raw: str) -> Option<str> {
+    if raw.len() == 0 { return .None }
+    if l10n_ui_core(raw) is .Some(s) { return .Some(s) }
+    if l10n_ui_modes(raw) is .Some(s) { return .Some(s) }
+    if l10n_ui_secondary(raw) is .Some(s) { return .Some(s) }
+    l10n_ui_dynamic(raw)
+}
+
+/// Forwarding `TextMeasure` layer that measures translated Chinese UI strings when `UiLang.ZhCN`
+/// is active, keeping `view_text_w` and `view_fit_text` aligned with rendered glyph widths.
+/// Borrows `text` with zero allocation when no translation matches so `@budget(max_heap_allocs: 0)`
+/// measurement callers (such as `lc_fit_cut`) stay allocation-free.
+pub layer TextMeasure.ZhCN: TextMeasure needs { TextMeasure } {
+    fn width_pt(text: str, size_x16: u64, weight: u64) -> f32 {
+        if text.len() == 0 { return 0.0 }
+        match l10n_ui_text_opt(text) {
+            .Some(disp) => TextMeasure.width_pt(disp, size_x16, weight)
+            .None => TextMeasure.width_pt(text, size_x16, weight)
+        }
+    }
+}
+
+/// Translate static UI chrome, labels, hints, empty states, and dynamic formatted strings.
+/// Bare macOS app names (`Calendar`, `Contacts`, `Camera`, `Weather`, `Dictionary`, `Notes`, etc.)
+/// are intentionally excluded so user apps and clipboard text are never falsely translated.
+pub fn l10n_ui_text(lang: UiLang, raw: str) -> str {
+    if lang == UiLang.En || raw.len() == 0 { return raw.clone() }
+    l10n_ui_text_opt(raw) ?? raw.clone()
+}
+
+/// Translate mode footer/header names that collide with macOS app names.
+pub fn l10n_mode_name(lang: UiLang, raw: str) -> str {
+    if lang == UiLang.En || raw.len() == 0 { return raw.clone() }
+    match raw {
+        "Clipboard" => "剪贴板"
+        "Paste Deck" => "粘贴栈"
+        "Screenshots" => "截图"
+        "Emoji" => "表情符号"
+        "Emoji Combo" => "表情组合"
+        "GIF" | "GIFs" => "动图"
+        "Camera" => "相机"
+        "Processes" => "进程"
+        "System Monitor" => "系统监视器"
+        "Audio" => "音频"
+        "Bluetooth" => "蓝牙"
+        "Weather" => "天气"
+        "Schedule" | "Calendar" => "日程"
+        "Contacts" => "通讯录"
+        "Dictionary" => "词典"
+        "Calculator" => "计算器"
+        "Calculator History" => "计算历史"
+        "Quicklinks" => "快捷链接"
+        "Snippets" => "文本片段"
+        "Timers" => "计时器"
+        "Tabs" => "浏览器标签页"
+        "Windows" | "Window Layout" => "窗口布局"
+        "Menu Items" => "菜单项"
+        "Storage" => "存储空间"
+        "Uninstall" => "卸载"
+        "Settings" => "设置"
+        "Widgets" | "Root Widgets" => "小组件"
+        "App Icon" => "应用图标"
+        "Ask AI" => "AI 问答"
+        "Translate" => "翻译"
+        "Scratchpad" => "便签"
+        "Speed Test" => "网络测速"
+        "Network" => "网络"
+        "Open With" => "打开方式"
+        "Aliases" => "别名"
+        "Hyperkey" => "超级键"
+        "Fallback Commands" => "回退命令"
+        "Server URL" => "服务器地址"
+        "Server Password" => "服务器密码"
+        "Script Output" => "脚本输出"
+        "What's New" => "更新日志"
+        "Plugins" => "插件"
+        _ => l10n_ui_text(lang, raw)
+    }
+}
+
+/// Safe prefix check for ASCII dynamic patterns followed by slicing from `prefix.len()`.
+priv fn l10n_strip_prefix(raw: str, prefix: str) -> Option<str> {
+    if raw.len() > prefix.len() && std.text.starts_with(raw, prefix) {
+        .Some(raw[prefix.len()..raw.len()].clone())
+    } else {
+        .None
+    }
+}
+
+/// Safe suffix check for ASCII dynamic patterns followed by slicing up to `raw.len() - suffix.len()`.
+priv fn l10n_strip_suffix(raw: str, suffix: str) -> Option<str> {
+    if raw.len() > suffix.len() && std.text.ends_with(raw, suffix) {
+        .Some(raw[0..(raw.len() - suffix.len())].clone())
+    } else {
+        .None
+    }
+}
+
+/// True when `s` is non-empty ASCII digits (with optional `,` thousands separators).
+@budget(max_heap_allocs: 0)
+priv fn l10n_is_digits(s: str) -> bool {
+    if s.len() == 0 { return false }
+    let has_digit = false
+    for i: u64 in 0..s.len() {
+        let b = s.byte(i)
+        if std.text.is_ascii_digit(b) { has_digit = true }
+        else if b != ',' { return false }
+    }
+    has_digit
+}

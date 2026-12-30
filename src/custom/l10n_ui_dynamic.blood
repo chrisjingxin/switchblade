@@ -1,0 +1,270 @@
+/// Pattern-based translator for formatted/interpolated Switchblade UI strings
+/// (counts, prefixes, suffixes, relative times, and dynamic status lines).
+namespace switchblade
+
+priv fn l10n_ui_dynamic(raw: str) -> Option<str> {
+    // Settings › <tab> subtitles
+    if l10n_strip_prefix(raw, "Switchblade Settings › ") is .Some(tab) {
+        return .Some("Switchblade 设置 › ${l10n_ui_text(UiLang.ZhCN, tab)}")
+    }
+    if l10n_strip_prefix(raw, "Appearance: ") is .Some(v) {
+        return .Some("外观：${l10n_ui_text(UiLang.ZhCN, v)}")
+    }
+    if l10n_strip_prefix(raw, "Interface size: ") is .Some(v) {
+        return .Some("界面大小：${l10n_ui_text(UiLang.ZhCN, v)}")
+    }
+    if l10n_strip_prefix(raw, "Default currency: ") is .Some(v) {
+        return .Some("默认货币：$v")
+    }
+    if l10n_strip_prefix(raw, "Window gaps: ") is .Some(v) {
+        return .Some("窗口间距：$v")
+    }
+    if l10n_strip_prefix(raw, "Almost Maximize: ") is .Some(v) {
+        return .Some("近似最大化：$v")
+    }
+    if l10n_strip_prefix(raw, "Window: ") is .Some(v) {
+        return .Some("窗口：$v")
+    }
+    if l10n_strip_prefix(raw, "Volume ") is .Some(v) {
+        return .Some("音量 $v")
+    }
+    if l10n_strip_prefix(raw, "Model: ") is .Some(v) {
+        return .Some("模型：$v")
+    }
+    if l10n_strip_prefix(raw, "App Icon · ") is .Some(v) {
+        return .Some("应用图标 · $v")
+    }
+    if l10n_strip_prefix(raw, "Server default · ") is .Some(v) {
+        return .Some("服务器默认 · $v")
+    }
+    if l10n_strip_prefix(raw, "Active endpoint: ") is .Some(v) {
+        return .Some("当前端点：$v")
+    }
+    if l10n_strip_prefix(raw, "Deck · ") is .Some(v) {
+        return .Some("粘贴栈 · $v")
+    }
+    if l10n_strip_prefix(raw, "Review ") is .Some(v) {
+        if l10n_is_digits(v) { return .Some("检查 ($v)") }
+    }
+    if l10n_strip_prefix(raw, "Open Paste Deck (") is .Some(rest) {
+        if l10n_strip_suffix(rest, ")") is .Some(n) { return .Some("打开粘贴栈 ($n)") }
+    }
+    if l10n_strip_prefix(raw, "Paste Next from Stack (") is .Some(rest) {
+        if l10n_strip_suffix(rest, ")") is .Some(n) { return .Some("从栈粘贴下一条 ($n)") }
+    }
+    if l10n_strip_prefix(raw, "What's New in ") is .Some(ver) {
+        return .Some("$ver 更新内容")
+    }
+    if l10n_strip_prefix(raw, "Updated from ") is .Some(ver) {
+        return .Some("已从 $ver 更新")
+    }
+    if l10n_strip_prefix(raw, "Install Switchblade ") is .Some(ver) {
+        return .Some("安装 Switchblade $ver")
+    }
+    if l10n_strip_prefix(raw, "Updating to Switchblade ") is .Some(rest) {
+        if l10n_strip_suffix(rest, "…") is .Some(ver) { return .Some("正在更新至 Switchblade $ver…") }
+    }
+    if l10n_strip_prefix(raw, "Uninstall ") is .Some(name) {
+        return .Some("卸载 $name")
+    }
+
+    // Version pill: "v0.1.x · Local" / "v0.1.x · Retry"
+    if std.text.starts_with(raw, "v") && l10n_strip_suffix(raw, " · Local") is .Some(ver) {
+        return .Some("$ver · 本地")
+    }
+    if std.text.starts_with(raw, "v") && l10n_strip_suffix(raw, " · Retry") is .Some(ver) {
+        return .Some("$ver · 重试")
+    }
+
+    // Count patterns
+    if l10n_strip_suffix(raw, " hidden") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("已隐藏 $n 项") }
+    }
+    if l10n_strip_suffix(raw, " enabled") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("已启用 $n 项") }
+    }
+    if l10n_strip_suffix(raw, " matches") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个匹配") }
+    }
+    if l10n_strip_suffix(raw, " results") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 条结果") }
+    }
+    if l10n_strip_suffix(raw, " apps") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个应用") }
+    }
+    if l10n_strip_suffix(raw, " app") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个应用") }
+    }
+    if l10n_strip_suffix(raw, " patterns") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 条规则") }
+    }
+    if l10n_strip_suffix(raw, " pattern") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 条规则") }
+    }
+    if l10n_strip_suffix(raw, " folders") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个文件夹") }
+    }
+    if l10n_strip_suffix(raw, " folder") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个文件夹") }
+    }
+    if l10n_strip_suffix(raw, " items") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 项") }
+    }
+    if l10n_strip_suffix(raw, " item") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 项") }
+    }
+    if l10n_strip_suffix(raw, " files") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个文件") }
+    }
+    if l10n_strip_suffix(raw, " GIFs") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个动图") }
+    }
+    if l10n_strip_suffix(raw, " apps skipped while recording") is .Some(n) {
+        return .Some("记录剪贴板时跳过 $n 个应用")
+    }
+    if l10n_strip_suffix(raw, " patterns skipped while recording") is .Some(n) {
+        return .Some("记录剪贴板时跳过 $n 条规则")
+    }
+    if l10n_strip_suffix(raw, " extra folders indexed") is .Some(n) {
+        return .Some("已额外索引 $n 个文件夹")
+    }
+    if l10n_strip_suffix(raw, " patterns excluded from file search") is .Some(n) {
+        return .Some("已从文件搜索中排除 $n 条规则")
+    }
+
+    // Dynamic empty states & Inspector
+    if l10n_strip_suffix(raw, " Inspector") is .Some(kind) {
+        return .Some("$kind 检查器")
+    }
+    if l10n_strip_prefix(raw, "No results for ") is .Some(q) {
+        return .Some("未找到与 $q 匹配的结果")
+    }
+    if l10n_strip_prefix(raw, "No screenshots for ") is .Some(q) {
+        return .Some("未找到与 $q 匹配的截图")
+    }
+    if l10n_strip_prefix(raw, "No entry found for ") is .Some(q) {
+        return .Some("未找到词条 $q")
+    }
+    if l10n_strip_prefix(raw, "No exact entry for ") is .Some(q) {
+        return .Some("未找到精确词条 $q")
+    }
+    if l10n_strip_prefix(raw, "Nothing listening on ") is .Some(port) {
+        return .Some("端口 $port 上无监听服务")
+    }
+    if l10n_strip_prefix(raw, "No upcoming events in the next ") is .Some(rest) {
+        if l10n_strip_suffix(rest, " days") is .Some(d) { return .Some("未来 $d 天内无即将到来的日程") }
+    }
+    if l10n_strip_prefix(raw, "Searching ") is .Some(rest) {
+        if l10n_strip_suffix(rest, "…") is .Some(p) { return .Some("正在搜索 $p…") }
+    }
+
+    // Action & Toast verbs
+    if l10n_strip_prefix(raw, "Quit ") is .Some(name) {
+        return .Some("退出 $name")
+    }
+    if l10n_strip_prefix(raw, "Quitting ") is .Some(rest) {
+        if l10n_strip_suffix(rest, "…") is .Some(name) { return .Some("正在退出 $name…") }
+    }
+    if l10n_strip_prefix(raw, "Connect ") is .Some(name) {
+        return .Some("连接 $name")
+    }
+    if l10n_strip_prefix(raw, "Disconnect ") is .Some(name) {
+        return .Some("断开 $name")
+    }
+    if l10n_strip_prefix(raw, "Copied ") is .Some(x) {
+        return .Some("已复制 $x")
+    }
+    if l10n_strip_prefix(raw, "Pasted ") is .Some(x) {
+        return .Some("已粘贴 $x")
+    }
+    if l10n_strip_prefix(raw, "Opened ") is .Some(x) {
+        return .Some("已打开 $x")
+    }
+    if l10n_strip_prefix(raw, "Deleted ") is .Some(x) {
+        return .Some("已删除 $x")
+    }
+    if l10n_strip_prefix(raw, "Removed ") is .Some(x) {
+        return .Some("已移除 $x")
+    }
+    if l10n_strip_prefix(raw, "Hidden ") is .Some(x) {
+        return .Some("已隐藏 $x")
+    }
+    if l10n_strip_prefix(raw, "Pinned ") is .Some(x) {
+        return .Some("已固定 $x")
+    }
+    if l10n_strip_prefix(raw, "Ran ") is .Some(x) {
+        return .Some("已运行 $x")
+    }
+    if l10n_strip_prefix(raw, "Running ") is .Some(rest) {
+        if l10n_strip_suffix(rest, "…") is .Some(x) { return .Some("正在运行 $x…") }
+    }
+    if l10n_strip_prefix(raw, "Pressed ") is .Some(x) {
+        return .Some("已触发 $x")
+    }
+    if l10n_strip_prefix(raw, "Reloaded ") is .Some(rest) {
+        if l10n_strip_suffix(rest, " apps") is .Some(n) { return .Some("已重新加载 $n 个应用") }
+    }
+    if l10n_strip_prefix(raw, "Define ") is .Some(word) {
+        return .Some("查询释义 $word")
+    }
+    if l10n_strip_prefix(raw, "Search ") is .Some(rest) {
+        if l10n_strip_suffix(rest, "…") is .Some(x) { return .Some("搜索 $x…") }
+    }
+    if l10n_strip_prefix(raw, "Filter ") is .Some(rest) {
+        if l10n_strip_suffix(rest, "…") is .Some(x) { return .Some("筛选 $x…") }
+    }
+    if l10n_strip_prefix(raw, "Press ↵ again to run ") is .Some(x) {
+        return .Some("再按一次 ↵ 确认运行 $x")
+    }
+    if l10n_strip_prefix(raw, "Press ↵ to run ") is .Some(x) {
+        return .Some("按 ↵ 运行 $x")
+    }
+    if l10n_strip_prefix(raw, "Couldn't open ") is .Some(x) {
+        return .Some("无法打开 $x")
+    }
+    if l10n_strip_prefix(raw, "Couldn't copy ") is .Some(x) {
+        return .Some("无法复制 $x")
+    }
+    if l10n_strip_prefix(raw, "Couldn't paste ") is .Some(x) {
+        return .Some("无法粘贴 $x")
+    }
+    if l10n_strip_prefix(raw, "Couldn't launch ") is .Some(x) {
+        return .Some("无法启动 $x")
+    }
+    if l10n_strip_prefix(raw, "Couldn't quit ") is .Some(x) {
+        return .Some("无法退出 $x")
+    }
+    if l10n_strip_prefix(raw, "Couldn't read ") is .Some(x) {
+        return .Some("无法读取 $x")
+    }
+    if l10n_strip_prefix(raw, "Couldn't save ") is .Some(x) {
+        return .Some("无法保存 $x")
+    }
+    if l10n_strip_prefix(raw, "Could not run ") is .Some(x) {
+        return .Some("无法运行 $x")
+    }
+    if l10n_strip_prefix(raw, "Same keys as ") is .Some(x) {
+        return .Some("与 $x 快捷键冲突")
+    }
+
+    // Relative time suffixes
+    if raw == "Just now" || raw == "just now" { return .Some("刚刚") }
+    if l10n_strip_suffix(raw, "s ago") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 秒前") }
+    }
+    if l10n_strip_suffix(raw, "m ago") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 分钟前") }
+    }
+    if l10n_strip_suffix(raw, "h ago") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 小时前") }
+    }
+    if l10n_strip_suffix(raw, "d ago") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 天前") }
+    }
+    if l10n_strip_prefix(raw, "in ") is .Some(rest) {
+        if l10n_strip_suffix(rest, " min") is .Some(n) {
+            if l10n_is_digits(n) { return .Some("$n 分钟后") }
+        }
+    }
+    .None
+}

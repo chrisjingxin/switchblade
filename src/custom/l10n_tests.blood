@@ -1,0 +1,119 @@
+/// Unit tests for Simplified Chinese (`zh-CN`) localization, Pinyin/Chinese/English search,
+/// `OverrideStore` language persistence, and `TextMeasure.ZhCN` width parity.
+namespace switchblade
+
+test "UiLang parsing, labels, toggling, and OverrideStore TSV round-trip" {
+    assert UiLang.from_slug("zh-CN") is .Some(UiLang.ZhCN)
+    assert UiLang.from_slug("zh_cn") is .Some(UiLang.ZhCN)
+    assert UiLang.from_slug("zh") is .Some(UiLang.ZhCN)
+    assert UiLang.from_slug("en") is .Some(UiLang.En)
+    assert UiLang.from_slug("en-US") is .Some(UiLang.En)
+    assert UiLang.from_slug("fr") is .None
+    assert UiLang.ZhCN.label() == "简体中文"
+    assert UiLang.En.label() == "English"
+    assert UiLang.ZhCN.toggle() == UiLang.En
+    assert UiLang.En.toggle() == UiLang.ZhCN
+
+    let ov = OverrideStore.new_unseeded()
+    assert ov.ui_lang == UiLang.En && !ov.ui_lang_set
+    ov.ui_lang = UiLang.ZhCN
+    ov.ui_lang_set = true
+    let encoded = OverrideStore.encode_tsv(ov)
+    assert std.text.contains(encoded, "LG\tzh-CN")
+    let decoded = OverrideStore.decode_tsv(encoded)
+    assert decoded.ui_lang == UiLang.ZhCN && decoded.ui_lang_set
+
+    ov.ui_lang = UiLang.En
+    let dec_en = OverrideStore.decode_tsv(OverrideStore.encode_tsv(ov))
+    assert dec_en.ui_lang == UiLang.En && dec_en.ui_lang_set
+}
+
+test "localized built-in commands support Chinese, Pinyin, and English search" {
+    let cmds = builtin_commands_for(Platform.MacOS)
+    l10n_localize_commands(mut cmds, UiLang.ZhCN)
+    let ctx = RootQueryContext { now_s: 1795608000, tz_offset_s: 0, limit: 12, platform: Platform.MacOS }
+    let ov = OverrideStore.new()
+
+    // Chinese query
+    let zh_rows = build_root_rows(CatalogIndex.new(), SearchIndex.from_entries([]), cmds, [], [], [], [], [], UsageStore.new(), ov, "剪贴板", SearchScope.Root, ctx)
+    assert zh_rows.len() > 0 && zh_rows[0].uri_key == "cmd:clipboard" && zh_rows[0].title == "剪贴板历史"
+
+    // Pinyin initials query
+    let py_rows = build_root_rows(CatalogIndex.new(), SearchIndex.from_entries([]), cmds, [], [], [], [], [], UsageStore.new(), ov, "jtb", SearchScope.Root, ctx)
+    assert py_rows.len() > 0 && py_rows[0].uri_key == "cmd:clipboard" && py_rows[0].title == "剪贴板历史"
+
+    // Full Pinyin query
+    let full_py_rows = build_root_rows(CatalogIndex.new(), SearchIndex.from_entries([]), cmds, [], [], [], [], [], UsageStore.new(), ov, "jiantieban", SearchScope.Root, ctx)
+    assert full_py_rows.len() > 0 && full_py_rows[0].uri_key == "cmd:clipboard"
+
+    // Original English query still works
+    let en_rows = build_root_rows(CatalogIndex.new(), SearchIndex.from_entries([]), cmds, [], [], [], [], [], UsageStore.new(), ov, "clipboard", SearchScope.Root, ctx)
+    assert en_rows.len() > 0 && en_rows[0].uri_key == "cmd:clipboard" && en_rows[0].title == "剪贴板历史"
+
+    // Window command & quit-all localization
+    let win_rows = build_root_rows(CatalogIndex.new(), SearchIndex.from_entries([]), cmds, [], [], [], [], [], UsageStore.new(), ov, "左半屏", SearchScope.Root, ctx)
+    assert win_rows.len() > 0 && win_rows[0].uri_key == "cmd:window_left_half" && win_rows[0].title == "左半屏"
+    for c in cmds {
+        if c.slug == "cmd:quit-all-apps" { assert c.title == "退出所有应用" }
+        if c.slug == "cmd:settings" { assert c.title == "Switchblade 设置" }
+    }
+}
+
+test "Settings localization, Language row, and trilingual filtering" {
+    assert SettingRow.Language.section() == SettingsSection.General
+    assert l10n_setting_section_title(SettingsSection.General, UiLang.ZhCN) == "通用"
+    assert l10n_setting_section_title(SettingsSection.Appearance, UiLang.ZhCN) == "外观"
+    assert l10n_setting_row_title(SettingRow.Language, Platform.MacOS, UiLang.ZhCN) == "语言"
+    assert l10n_setting_row_title(SettingRow.Language, Platform.MacOS, UiLang.En) == "Language"
+
+    let by_zh = settings_visible_rows_for("语言", Platform.MacOS)
+    assert by_zh.len() > 0 && by_zh[0] == SettingRow.Language
+    let by_py = settings_visible_rows_for("yy", Platform.MacOS)
+    let found_lang = for r in by_py { if r == SettingRow.Language { break true } } else { false }
+    assert found_lang
+    let by_en = settings_visible_rows_for("language", Platform.MacOS)
+    assert by_en.len() > 0 && by_en[0] == SettingRow.Language
+
+    let ctx = RootQueryContext { now_s: 1795608000, tz_offset_s: 0, limit: 12, platform: Platform.MacOS }
+    let ov = OverrideStore { ui_lang: UiLang.ZhCN, ..OverrideStore.new() }
+    let ranked: Vec<DisplayRow> = []
+    let _ = rank_root_settings(mut ranked, UsageStore.new(), ov, "设置 语言", ["设置", "语言"], 1, ctx)
+    assert ranked.len() > 0 && ranked[0].uri_key == "setting:language" && ranked[0].title == "语言"
+}
+
+test "l10n_ui_text preserves bare macOS app names and translates dynamic patterns" {
+    // Bare app names must NOT be mutated by global text lookup
+    assert l10n_ui_text(UiLang.ZhCN, "Calendar") == "Calendar"
+    assert l10n_ui_text(UiLang.ZhCN, "Contacts") == "Contacts"
+    assert l10n_ui_text(UiLang.ZhCN, "Camera") == "Camera"
+    assert l10n_ui_text(UiLang.ZhCN, "Weather") == "Weather"
+    assert l10n_ui_text(UiLang.ZhCN, "Safari") == "Safari"
+    assert l10n_ui_text(UiLang.ZhCN, "System Settings") == "System Settings"
+
+    // Mode names DO translate safely via l10n_mode_name
+    assert l10n_mode_name(UiLang.ZhCN, "Calendar") == "日程"
+    assert l10n_mode_name(UiLang.ZhCN, "Contacts") == "通讯录"
+    assert l10n_mode_name(UiLang.ZhCN, "Camera") == "相机"
+    assert l10n_mode_name(UiLang.ZhCN, "Weather") == "天气"
+
+    // Static & dynamic UI strings
+    assert l10n_ui_text(UiLang.ZhCN, "Actions") == "操作"
+    assert l10n_ui_text(UiLang.ZhCN, "Search apps, files, and commands…") == "搜索应用、文件与命令…"
+    assert l10n_ui_text(UiLang.ZhCN, "3 hidden") == "已隐藏 3 项"
+    assert l10n_ui_text(UiLang.ZhCN, "12 matches") == "12 个匹配"
+    assert l10n_ui_text(UiLang.ZhCN, "Switchblade Settings › General") == "Switchblade 设置 › 通用"
+    assert l10n_ui_text(UiLang.ZhCN, "v0.1.20 · Local") == "v0.1.20 · 本地"
+    assert l10n_ui_text(UiLang.ZhCN, "5m ago") == "5 分钟前"
+    assert l10n_ui_text(UiLang.En, "Actions") == "Actions"
+}
+
+test "TextMeasure.ZhCN measures translated Chinese text instead of English" {
+    provide { TextMeasure.Fixed } {
+        let raw_w = view_text_w("Actions", TYPE_UI, 1)
+        provide { TextMeasure.ZhCN } {
+            let zh_w = view_text_w("Actions", TYPE_UI, 1)
+            // "Actions" = 7 bytes * 7.0 = 49.0; "操作" = 6 bytes * 7.0 = 42.0
+            assert raw_w == 49.0 && zh_w == 42.0
+        }
+    }
+}

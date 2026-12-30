@@ -23,13 +23,13 @@ priv const SETTINGS_PW_CLEAR_W: f32 = 72.0
 /// light under the pointer. While a filter is active the rows come from every section, so no tab is lit.
 priv fn view_emit_settings_tabs(mut vs: LauncherViewState, s: SettingsSnapshot) needs { TextMeasure } {
     let strip = settings_tab_strip_rect()
-    layout_settings_tabs(mut vs.settings_tabs, s.tabs, s.tab, strip)
+    layout_settings_tabs_lang(mut vs.settings_tabs, s.tabs, s.tab, strip, vs.lang)
     for i: u64 in 0..vs.settings_tabs.len() {
         let tab = vs.settings_tabs[i]
         if tab.hit.w == 0.0 { continue }
         let selected = !s.filtering && tab.section == s.tab
         view_emit_header_pill(mut vs, tab.rect, HeaderPill {
-            label: tab.section.title(), quiet: !selected,
+            label: l10n_setting_section_title(tab.section, vs.lang), quiet: !selected,
             fill: if selected { GlassTone.ControlLit } else { GlassTone.Control },
             ink: if selected { Ink.Title } else { Ink.Quiet },
             hit: Option<ui.Rect>.Some(tab.hit),

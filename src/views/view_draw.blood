@@ -191,9 +191,9 @@ priv fn view_layer_box(mut vs: LauncherViewState, rect: ui.Rect, clip: ui.Rect, 
     encode_quad(mut vs.buffers, rect, clip, 0, layer, radius, border_w, fill, rim, 0.0, 0.0, 0.0, vs.fade)
 }
 
-/// Emit text colored strictly by a semantic (Ink, State) token from the active theme.
+/// Emit raw untranslated text colored strictly by a semantic (Ink, State) token.
 @budget(max_heap_allocs: 0)
-priv fn view_ink_text(
+priv fn view_ink_text_raw(
     mut vs: LauncherViewState,
     rect: ui.Rect,
     clip: ui.Rect,
@@ -207,6 +207,29 @@ priv fn view_ink_text(
     let (r, g, b, a) = vs.th.glyph_rgba(ink, st)
     let (off, len) = view_push_text(mut vs.text, txt)
     encode_text_run(mut vs.buffers, rect, clip, off, len, size, weight, align, r, g, b, view_fade_a8(a, vs.fade))
+}
+
+/// Emit text colored strictly by a semantic (Ink, State) token from the active theme,
+/// translated according to `vs.lang`.
+priv fn view_ink_text(
+    mut vs: LauncherViewState,
+    rect: ui.Rect,
+    clip: ui.Rect,
+    txt: str,
+    size: f32,
+    weight: u8,
+    align: u8,
+    ink: Ink,
+    st: State,
+) {
+    if vs.lang == UiLang.En {
+        view_ink_text_raw(mut vs, rect, clip, txt, size, weight, align, ink, st)
+    } else {
+        match l10n_ui_text_opt(txt) {
+            .Some(disp) => view_ink_text_raw(mut vs, rect, clip, disp, size, weight, align, ink, st)
+            .None => view_ink_text_raw(mut vs, rect, clip, txt, size, weight, align, ink, st)
+        }
+    }
 }
 
 /// One text run's options at a call site, so a view names what a line says (its size, weight,
@@ -229,6 +252,11 @@ priv fn view_text(mut vs: LauncherViewState, rect: ui.Rect, clip: ui.Rect, text:
     view_ink_text(mut vs, rect, clip, text, options.size, options.weight, options.align, options.ink, options.state)
 }
 
+/// Emit raw untranslated `text` in `rect` (for user queries, app names, file paths, and IME preedit).
+priv fn view_text_raw(mut vs: LauncherViewState, rect: ui.Rect, clip: ui.Rect, text: str, options: TextOptions) {
+    view_ink_text_raw(mut vs, rect, clip, text, options.size, options.weight, options.align, options.ink, options.state)
+}
+
 /// Emit text with matched UTF-8 bytes highlighted via `hl_mask` using theme semantic tokens.
 /// A 48-byte `ui.TextRun` carries one ink, so each matched and unmatched span is its own run,
 /// positioned at its measured prefix width (`view_text_w`) with the base or highlight ink.
@@ -247,7 +275,7 @@ priv fn view_ink_text_hl(
     hl_mask: u64,
 ) needs { TextMeasure } {
     if hl_mask == 0 {
-        view_ink_text(mut vs, rect, clip, txt, size, weight, align, hl_ink, st)
+        view_ink_text_raw(mut vs, rect, clip, txt, size, weight, align, hl_ink, st)
     } else {
         let base = vs.th.ink_row(base_ink, st)
         let hi = vs.th.ink_row(hl_ink, st)

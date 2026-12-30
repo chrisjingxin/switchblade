@@ -126,6 +126,8 @@ pub struct OverrideStore {
     pub app_icon: str = DEFAULT_APP_ICON
     pub app_icon_blood: bool = false
     pub ui_scale: str = "default"
+    pub ui_lang: UiLang = UiLang.En
+    pub ui_lang_set: bool = false
     pub opencode_url: str = ""
     /// Settings › OpenCode › Default AI Command Model (`provider/model[#variant]`); "" uses each command's default.
     pub ai_model: str = ""

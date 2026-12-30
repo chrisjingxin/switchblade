@@ -87,7 +87,7 @@ priv fn view_emit_alias_title_fit(
         let title_clip = clip.with_w(std.num.min(clip.w, r.right() - clip.x))
         view_ink_text_hl(mut vs, r, title_clip, text, TYPE_ROW, 0, ov, Ink.Text, Ink.Title, state, hl_mask)
     } else {
-        view_text(mut vs, r, clip, text, size: TYPE_ROW, align: ov, ink: if selected { Ink.Title } else { Ink.Text }, state: state)
+        view_text_raw(mut vs, r, clip, text, size: TYPE_ROW, align: ov, ink: if selected { Ink.Title } else { Ink.Text }, state: state)
     }
     if !show { return (r.right(), false) }
     let bx = x + w + ALIAS_GAP

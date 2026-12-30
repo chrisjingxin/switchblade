@@ -112,7 +112,7 @@ priv fn rank_root_panes_list(
         if alias_tier > 0 || mr.lexical_cb >= min_lex {
             let cand = RankCandidate { mr, prior_cb: 1040, tie: 35000 - i, alias_tier }
             if res_rank_candidate(ranked, usage, p.slug, q_low, cand, ctx) is .Some(rc) {
-                res_insert_ranked(mut ranked, row_from_pane_rc(p, ctx.platform, OverrideStore.is_pinned(overrides, p.slug), rc), ctx.limit)
+                res_insert_ranked(mut ranked, row_from_pane_rc_lang(p, ctx.platform, OverrideStore.is_pinned(overrides, p.slug), rc, overrides.ui_lang), ctx.limit)
             }
             hits = hits + 1
         }
@@ -139,11 +139,16 @@ priv fn rank_root_panes_with(
     }
 }
 
-priv fn row_from_pane_rc(p: SettingsPane, platform: Platform, pinned: bool, rc: RankReceipt) -> DisplayRow {
+priv fn row_from_pane_rc_lang(p: SettingsPane, platform: Platform, pinned: bool, rc: RankReceipt, lang: UiLang) -> DisplayRow {
+    let sub = if lang == UiLang.ZhCN {
+        if platform.is_windows() { "Windows 设置" } else { "系统设置" }
+    } else {
+        if platform.is_windows() { "Windows Settings" } else { "System Settings" }
+    }
     DisplayRow {
         kind: DisplayRowKind.Pane,
         title: p.title.clone(),
-        subtitle: if platform.is_windows() { "Windows Settings" } else { "System Settings" },
+        subtitle: sub,
         kind_label: "Setting",
         copy_text: p.url.clone(),
         uri_key: p.slug.clone(),
@@ -160,7 +165,7 @@ priv fn suggest_root_panes_list(mut out: Vec<DisplayRow>, panes: Vec<SettingsPan
     for p in panes {
         if !OverrideStore.is_pinned(overrides, p.slug) { continue }
         if res_suggestion_receipt(out, usage, overrides, p.slug, ctx) is .Some(rc) {
-            res_insert_ranked(mut out, row_from_pane_rc(p, ctx.platform, rc.stratum == 6, rc), ctx.limit)
+            res_insert_ranked(mut out, row_from_pane_rc_lang(p, ctx.platform, rc.stratum == 6, rc, overrides.ui_lang), ctx.limit)
         }
     }
 }

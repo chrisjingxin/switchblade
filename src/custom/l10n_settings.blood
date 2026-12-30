@@ -1,0 +1,220 @@
+/// Chinese localization tables and Pinyin/Chinese search keywords for Settings tabs and rows.
+namespace switchblade
+
+/// Localized title for a Settings tab section.
+pub fn l10n_setting_section_title(s: SettingsSection, lang: UiLang) -> str {
+    if lang == UiLang.En { return s.title() }
+    match s {
+        .General => "通用"
+        .Search => "搜索"
+        .Appearance => "外观"
+        .Hotkeys => "快捷键"
+        .Clipboard => "剪贴板"
+        .Extensions => "扩展"
+        .OpenCode => "OpenCode"
+        .Permissions => "权限"
+        .Updates => "更新"
+        .Labs => "实验室"
+    }
+}
+
+/// Localized title for a Settings row.
+pub fn l10n_setting_row_title(r: SettingRow, platform: Platform, lang: UiLang) -> str {
+    if lang == UiLang.En { return r.title_for(platform) }
+    match r {
+        .Language => "语言"
+        .Appearance => "外观主题"
+        .Accent => "强调色"
+        .AppIcon => "应用图标"
+        .UiScale => "界面大小"
+        .LabsFocusedSearch => "默认面板形态"
+        .Glass => "玻璃材质"
+        .GlassKnobs => if platform.is_windows() { "窗口背景" } else { "玻璃参数" }
+        .Widgets => "小组件"
+        .LoginItem => if platform.is_windows() { "开机启动" } else { "登录时启动" }
+        .DockIcon => "显示程序坞图标"
+        .MenuBarIcon => if platform.is_windows() { "显示托盘图标" } else { "显示菜单栏图标" }
+        .MeetingNotifications => "会议提醒"
+        .SnippetsAutoExpand => "自动展开文本片段"
+        .ScreenShare => "在屏幕共享中隐藏"
+        .CmdTabSwitcher => if platform.is_windows() { "替换 Alt+Tab 切换器" } else { "替换 ⌘Tab 切换器" }
+        .Hyperkey => "超级键"
+        .HotkeyToggleVisibility => "快捷键切换应用显隐"
+        .WindowGaps => "窗口间距"
+        .AlmostMaximizeSize => "近似最大化尺寸"
+        .WindowCycling => "半屏窗口循环"
+        .Applications => "应用程序"
+        .Aliases => "别名"
+        .FallbackCommands => "回退命令"
+        .ImportLauncher => "从 Raycast 或 Alfred 导入"
+        .SummonHotkey => "呼出快捷键"
+        .ClipboardHistory => "剪贴板历史"
+        .ClipRetention => "保留时长"
+        .ClipMaxItems => "历史容量"
+        .ClipMaxBytes => "存储上限"
+        .ClipEnterAction => if platform.is_windows() { "Enter 键行为" } else { "回车键行为" }
+        .ClipIgnoredApps => "忽略的应用"
+        .ClipIgnoredPatterns => "忽略的规则"
+        .ClipIgnoreSecrets => "忽略 API 密钥与敏感信息"
+        .LinkPreviews => "链接预览"
+        .ClipInSearch => "在搜索中显示剪贴板"
+        .FilesInSearch => "在搜索中显示文件"
+        .FileIncludeFolders => "额外索引文件夹"
+        .FileIgnorePatterns => "文件忽略规则"
+        .DefaultCurrency => "默认货币"
+        .EmojiSkinTone => "表情肤色"
+        .ExtensionsFolder => "扩展文件夹"
+        .OpenCodeUrl => "服务器地址"
+        .OpenCodePassword => "服务器密码"
+        .OpenCodeCliHint => "通过 CLI 配置"
+        .AiCommandsModel => "默认 AI 命令模型"
+        .Accessibility => "辅助功能"
+        .Camera => "相机"
+        .Calendar => "日历"
+        .Contacts => "通讯录"
+        .AutoUpdates => "自动更新"
+        .CheckUpdates => "检查更新"
+        .SendFeedback => "发送反馈"
+        .LabsExpandMotion => "展开动效"
+        .LabsHideRowTypes => "隐藏行类型标签"
+        .LabsInlineGhost => "行内自动补全"
+    }
+}
+
+/// Chinese + full Pinyin + Pinyin initials keywords for searching every Settings row.
+pub fn l10n_setting_row_keywords(r: SettingRow) -> str {
+    match r {
+        .Language => "语言 界面语言 简体中文 中文 英文 切换语言 yuyan yy zhongwen zw yingwen yw language zh"
+        .Appearance => "外观 主题 深色 浅色 跟随系统 waiguan wg zhuti zt shense qianse anse liangse"
+        .Accent => "强调色 主题色 颜色 配色 qiangdiaose qds yanse ys peise ps"
+        .AppIcon => "应用图标 图标 外观 yingyongtubiao yytb tubiao tb"
+        .UiScale => "界面大小 缩放 字体大小 大小 jiemiandaxiao jmdx suofang sf ziti zt"
+        .LabsFocusedSearch => "默认面板 紧凑 展开 启动形态 morenmianban mrmb jincou jc zhankai zk"
+        .Glass => "玻璃 玻璃材质 毛玻璃 预设 boli bl bolicaizhi blcz maoboli mbl"
+        .GlassKnobs => "玻璃参数 模糊 透明度 磨砂 bolicanshu blcs mohu mh toumingdu tmd"
+        .Widgets => "小组件 卡片 股票 天气 xiaozujian xzj kapian kp"
+        .LoginItem => "登录时启动 开机启动 自启 dengluqidong dlqd kaijiqidong kjqd"
+        .DockIcon => "程序坞图标 坞站 dock图标 chengxuwutubiao cxwtb"
+        .MenuBarIcon => "菜单栏图标 托盘图标 状态栏 caidanlantubiao cdltb tuopan tp"
+        .MeetingNotifications => "会议提醒 日程通知 提醒 huiyitixing hytx tongzhi tz"
+        .SnippetsAutoExpand => "自动展开 文本片段 短语 宏 zidongzhankai zdzk wenbenpianduan wbpd"
+        .ScreenShare => "屏幕共享 隐藏 隐私 录屏 pingmugongxiang pmgx yincang yc yinsi ys"
+        .CmdTabSwitcher => "切换器 窗口切换 替换cmdtab qiehuanqi qhq chuangkouqiehuan ckqh"
+        .Hyperkey => "超级键 大写锁定 修饰键 chaojijian cjj capslock"
+        .HotkeyToggleVisibility => "切换应用显隐 隐藏应用 快捷键 qiehuanyingyong yincangyingyong"
+        .WindowGaps => "窗口间距 边距 间隙 平铺 chuangkoujianju ckjj bianju bj"
+        .AlmostMaximizeSize => "近似最大化 缩放比例 最大化 jinsizuidahua jszdh zuidahua zdh"
+        .WindowCycling => "半屏窗口循环 半屏 循环 切换 banpingxunhuan bpxh"
+        .Applications => "应用程序 应用 隐藏应用 别名 yingyongchengxu yycx yingyong yy"
+        .Aliases => "别名 简称 缩写 bieming bm jiancheng jc suoxie sx"
+        .FallbackCommands => "回退命令 兜底 默认搜索 huituiminging html doudi dd"
+        .ImportLauncher => "导入 迁移 raycast alfred daoru dr qianyi qy"
+        .SummonHotkey => "呼出快捷键 唤醒 热键 快捷键 huchukuaijiejian hckjj rejian rj kuaijiejian kjj"
+        .ClipboardHistory => "剪贴板 剪贴板历史 粘贴板 记录 jiantieban jtb lishi ls"
+        .ClipRetention => "保留时长 过期 清理 时间 baoliushichang blsc guoqi gq"
+        .ClipMaxItems => "历史容量 条数 上限 数量 lishirongliang lsrl tiaoshu ts"
+        .ClipMaxBytes => "存储上限 空间 大小 磁盘 cunchushangxian ccsx kongjian kj"
+        .ClipEnterAction => "回车键 粘贴 复制 行为 huichejian hcj zhantie zt"
+        .ClipIgnoredApps => "忽略的应用 排除应用 黑名单 huluedeyingyong hldyy paichu pc"
+        .ClipIgnoredPatterns => "忽略的规则 排除规则 正则 通配符 huluedeguize hldgz"
+        .ClipIgnoreSecrets => "忽略密钥 敏感信息 api密钥 隐私 huluegongyao secret"
+        .LinkPreviews => "链接预览 卡片 预览 lianjieyulan ljyl yulan yl"
+        .ClipInSearch => "搜索中显示剪贴板 剪贴板搜索 sousuojiantieban"
+        .FilesInSearch => "搜索中显示文件 文件搜索 wenjiansousuo wjss"
+        .FileIncludeFolders => "额外索引文件夹 索引 目录 文件夹 suoyinwenjianjia sywjj mulu ml"
+        .FileIgnorePatterns => "文件忽略规则 排除文件 忽略 wenjianhulue wjhl"
+        .DefaultCurrency => "默认货币 货币 汇率 换算 morenhuobi mrhb huobi hb huilv hl"
+        .EmojiSkinTone => "表情肤色 肤色 emoji biaoqingfuse bqfs fuse fs"
+        .ExtensionsFolder => "扩展文件夹 插件目录 扩展 kuozhanwenjianjia kzwjj chajian cj"
+        .OpenCodeUrl => "服务器地址 远程地址 端点 opencode fuwuqidizhi fwqdz"
+        .OpenCodePassword => "服务器密码 认证 密码 opencode fuwuqimima fwqmm mima mm"
+        .OpenCodeCliHint => "cli配置 命令行 终端 minglinhang mlh"
+        .AiCommandsModel => "默认ai模型 模型 大模型 llm ai模型 moxing mx"
+        .Accessibility => "辅助功能 权限 粘贴 模拟按键 fuzhugongneng fzgn quanxian qx"
+        .Camera => "相机 摄像头 权限 xiangji xj shexiangtou sxt"
+        .Calendar => "日历 日程 权限 rili rl richeng rc"
+        .Contacts => "通讯录 联系人 权限 tongxunlu txl lianxiren lxr"
+        .AutoUpdates => "自动更新 更新 升级 zidonggengxin zdgx gengxin gx"
+        .CheckUpdates => "检查更新 升级 版本 jianchagengxin jcgx banben bb"
+        .SendFeedback => "发送反馈 反馈 问题 建议 fasongfankui fsfk fankui fk"
+        .LabsExpandMotion => "展开动效 动画 弹簧 实验室 zhankaidongxiao zkdx donghua dh"
+        .LabsHideRowTypes => "隐藏行类型 类型标签 极简 yincanghangleixing ychlx"
+        .LabsInlineGhost => "行内自动补全 幽灵补全 自动补全 zidongbuquan zdbq buquan bq"
+    }
+}
+
+/// True when a Root search term qualifies a Switchblade Settings query (Chinese + Pinyin + English).
+@budget(max_heap_allocs: 0)
+pub fn l10n_setting_is_qualifier(t: str) -> bool {
+    t == "设置" || t == "偏好" || t == "偏好设置" || t == "shezhi" || t == "sz" || t == "pianhao" || t == "ph"
+}
+
+/// Localized System Settings / Windows Settings pane title and Chinese/Pinyin keywords.
+priv fn l10n_pane_entry(slug: str) -> Option<(str, str)> {
+    match slug {
+        "pane:wifi" => .Some(("Wi-Fi 设置", "无线 无线网 网络 wifi wuxian wx wangluo wl"))
+        "pane:bluetooth" => .Some(("蓝牙设置", "蓝牙 设备 耳机 lanya ly erji ej"))
+        "pane:network" => .Some(("网络设置", "网络 代理 vpn 以太网 wangluo wl daili dl"))
+        "pane:sound" => .Some(("声音设置", "声音 音频 音量 麦克风 shengyin sy yinpin yp yinliang yl"))
+        "pane:displays" => .Some(("显示器设置", "显示器 分辨率 亮度 刷新率 xianshiqi xsq liangdu ld"))
+        "pane:wallpaper" => .Some(("墙纸设置", "墙纸 壁纸 桌面背景 bizhi bz qiangzhi qz"))
+        "pane:appearance" => .Some(("外观设置", "外观 深色 浅色 强调色 waiguan wg zhuti zt"))
+        "pane:notifications" => .Some(("通知设置", "通知 横幅 角标 提醒 tongzhi tz tixing tx"))
+        "pane:focus" => .Some(("专注模式设置", "专注 勿扰 模式 zhuanzhu zz wurao wr"))
+        "pane:general" => .Some(("通用设置", "通用 关于 系统更新 tongyong ty guanyu gy"))
+        "pane:software-update" => .Some(("软件更新", "软件更新 系统更新 升级 ruanjiangengxin rjgx gengxin gx"))
+        "pane:storage" => .Some(("储存空间设置", "存储 储存 磁盘 空间 cunchu cc kongjian kj"))
+        "pane:airdrop" => .Some(("隔空投送与接力", "隔空投送 接力 通用剪贴板 gekongtousong gkts jieli jl"))
+        "pane:login-items" => .Some(("登录项与扩展", "登录项 开机启动 扩展 denglixiang dlx qidong qd"))
+        "pane:accessibility" => .Some(("辅助功能设置", "辅助功能 权限 旁白 fuzhugongneng fzgn quanxian qx"))
+        "pane:privacy" => .Some(("隐私与安全性", "隐私 安全 权限 防火墙 yinsi ys anquan aq quanxian qx"))
+        "pane:screen-recording" => .Some(("录屏权限", "录屏 屏幕录制 权限 luping lp"))
+        "pane:camera-privacy" => .Some(("相机权限", "相机 摄像头 隐私 权限 xiangji xj"))
+        "pane:mic-privacy" => .Some(("麦克风权限", "麦克风 录音 隐私 权限 maikefeng mkf"))
+        "pane:full-disk" => .Some(("完全磁盘访问权限", "完全磁盘访问 磁盘 权限 cipan cp quanxian qx"))
+        "pane:input-monitoring" => .Some(("输入监控权限", "输入监控 键盘 权限 shurujiankong srjk"))
+        "pane:location" => .Some(("定位服务", "定位 位置 gps 权限 dingwei dw weizhi wz"))
+        "pane:dock" => .Some(("桌面与程序坞", "桌面 程序坞 调度中心 触发角 zhuomian zm chengxuwu cxw"))
+        "pane:battery" => .Some(("电池设置", "电池 电量 低电量 充电 dianchi dc dianliang dl"))
+        "pane:lock-screen" => .Some(("锁定屏幕设置", "锁屏 屏幕保护 睡眠 suoping sp shuimian sm"))
+        "pane:touch-id" => .Some(("触控 ID 与密码", "触控id 指纹 密码 chukong zhiwen zw mima mm"))
+        "pane:keyboard" => .Some(("键盘设置", "键盘 快捷键 输入法 听写 jianpan jp shurufa srf"))
+        "pane:trackpad" => .Some(("触控板设置", "触控板 手势 滚动 chukongban ckb shoushi ss"))
+        "pane:mouse" => .Some(("鼠标设置", "鼠标 指针 滚轮 shubiao sb"))
+        "pane:printers" => .Some(("打印机与扫描仪", "打印机 扫描仪 dayinji dyj saomiaoyi smy"))
+        "pane:date-time" => .Some(("日期与时间设置", "日期 时间 时区 riqi rq shijian sj shiqu sq"))
+        "pane:sharing" => .Some(("共享设置", "共享 ssh 远程登录 屏幕共享 gongxiang gx"))
+        "pane:apple-id" => .Some(("Apple 账户与 iCloud", "apple账户 icloud 云盘 同步 zhanghu zh"))
+        "pane:users" => .Some(("用户与群组", "用户 群组 账户 管理员 yonghu yh qunzu qz"))
+        "pane:screen-time" => .Some(("屏幕使用时间", "屏幕使用时间 应用限额 停用 pingmushiyongshijian"))
+        "pane:siri" => .Some(("Apple 智能与 Siri", "siri 智能 聚焦 语音 zhineng zn"))
+        "pane:time-machine" => .Some(("时间机器", "时间机器 备份 恢复 shijianjiqi sjjq beifen bf"))
+        "pane:passwords" => .Some(("密码设置", "密码 钥匙串 通行密钥 mima mm yaoshichuan ysc"))
+        _ => .None
+    }
+}
+
+/// Apply Simplified Chinese localization and search keywords to curated OS Settings panes.
+pub fn l10n_localize_panes(mut panes: Vec<SettingsPane>, lang: UiLang) {
+    if lang == UiLang.En { return () }
+    for i: u64 in 0..panes.len() {
+        let p = panes[i]
+        if l10n_pane_entry(p.slug) is .Some((zh_title, zh_kws)) {
+            let merged = "$zh_kws ${p.title_lower} ${p.keywords_lower}"
+            let kws = split_query_terms(std.text.lower(merged))
+            let ws: Vec<u64> = []
+            for k in kws { ws.push(compute_word_starts(k)) }
+            panes[i] = SettingsPane {
+                slug: p.slug.clone(),
+                title: zh_title.clone(),
+                title_lower: std.text.lower(zh_title),
+                ws_mask: compute_word_starts(zh_title),
+                keywords_lower: std.text.lower(merged),
+                kws_lower: kws,
+                kws_ws: ws,
+                symbol: p.symbol.clone(),
+                url: p.url.clone(),
+            }
+        }
+    }
+}

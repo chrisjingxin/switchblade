@@ -32,6 +32,7 @@ priv fn setting_is_qualifier(t: str) -> bool {
         || t == "preference"
         || t == "preferences"
         || t == "switchblade"
+        || l10n_setting_is_qualifier(t)
 }
 
 @budget(max_heap_allocs: 0)
@@ -122,16 +123,22 @@ priv fn setting_score_kw_str(
 
 priv fn setting_score_row(m: SettingMeta, platform: Platform, terms: Vec<str>, info: SettingQueryInfo) -> MatchReceipt {
     let title = m.title_on(platform)
+    let zh_title = l10n_setting_row_title(m.row, platform, UiLang.ZhCN)
     let kws = m.keywords_on(platform)
+    let zh_kws = l10n_setting_row_keywords(m.row)
     let sec_slug = m.section.slug()
     let spec_term = terms[info.first_spec_ix]
     if !setting_ascii_icontains(title, spec_term)
+        && !setting_ascii_icontains(zh_title, spec_term)
         && !(find_sub_from(kws, spec_term, 0) is .Some)
+        && !(find_sub_from(zh_kws, spec_term, 0) is .Some)
         && !(find_sub_from(sec_slug, spec_term, 0) is .Some) {
         return MatchReceipt {}
     }
     let title_low = std.text.lower(title)
     let title_ws = compute_word_starts(title)
+    let zh_title_low = std.text.lower(zh_title)
+    let zh_title_ws = compute_word_starts(zh_title)
     let qualified = info.qual_n > 0
     let tot: i64 = 0
     let hl: u64 = 0
@@ -141,14 +148,16 @@ priv fn setting_score_row(m: SettingMeta, platform: Platform, terms: Vec<str>, i
     let ok = for t in terms {
         if setting_is_qualifier(t) { continue }
         let tm = match_contiguous(title, title_low, title_ws, t)
-        let best_cb = tm.lexical_cb
-        let best_hl = tm.hl_mask64
-        let best_cls = tm.class
-        if tm.lexical_cb > 0 {
+        let zm = match_contiguous(zh_title, zh_title_low, zh_title_ws, t)
+        let best_cb = if zm.lexical_cb > tm.lexical_cb { zm.lexical_cb } else { tm.lexical_cb }
+        let best_hl = if zm.lexical_cb > tm.lexical_cb { zm.hl_mask64 } else { tm.hl_mask64 }
+        let best_cls = if zm.lexical_cb > tm.lexical_cb { zm.class } else { tm.class }
+        if best_cb > 0 {
             title_hits = title_hits + 1
-            if setting_is_boundary_match(tm.class) { strong_title_hits = strong_title_hits + 1 }
+            if setting_is_boundary_match(best_cls) { strong_title_hits = strong_title_hits + 1 }
         }
         setting_score_kw_str(kws, t, qualified, mut best_cb, mut best_hl, mut best_cls)
+        setting_score_kw_str(zh_kws, t, qualified, mut best_cb, mut best_hl, mut best_cls)
         setting_score_kw_str(sec_slug, t, qualified, mut best_cb, mut best_hl, mut best_cls)
         if best_cb <= 0 { break false }
         tot = tot + best_cb
@@ -162,11 +171,13 @@ priv fn setting_score_row(m: SettingMeta, platform: Platform, terms: Vec<str>, i
     MatchReceipt { class: out_cls, lexical_cb: base_lex + info.qual_lex, hl_mask64: hl }
 }
 
-priv fn row_from_setting_rc(r: SettingRow, platform: Platform, pinned: bool, rc: RankReceipt) -> DisplayRow {
+priv fn row_from_setting_rc_lang(r: SettingRow, platform: Platform, pinned: bool, rc: RankReceipt, lang: UiLang) -> DisplayRow {
+    let sec_t = l10n_setting_section_title(r.section(), lang)
+    let sub = if lang == UiLang.ZhCN { "Switchblade 设置 › $sec_t" } else { "Switchblade Settings › $sec_t" }
     DisplayRow {
         kind: DisplayRowKind.Pane,
-        title: r.title_for(platform).clone(),
-        subtitle: "Switchblade Settings › ${r.section().title()}",
+        title: l10n_setting_row_title(r, platform, lang),
+        subtitle: sub,
         kind_label: "App Setting",
         copy_text: "",
         uri_key: "setting:${r.slug()}",
@@ -229,7 +240,7 @@ priv fn rank_root_settings(
         }
     }
     for h in best {
-        res_insert_ranked(mut ranked, row_from_setting_rc(h.row, ctx.platform, h.pinned, h.rc), ctx.limit)
+        res_insert_ranked(mut ranked, row_from_setting_rc_lang(h.row, ctx.platform, h.pinned, h.rc, overrides.ui_lang), ctx.limit)
     }
     best.len()
 }
@@ -245,7 +256,7 @@ priv fn suggest_root_settings(mut out: Vec<DisplayRow>, usage: UsageStore, overr
         let uk = "setting:${m.slug}"
         if !OverrideStore.is_pinned(overrides, uk) { continue }
         if res_suggestion_receipt(out, usage, overrides, uk, ctx) is .Some(rc) {
-            res_insert_ranked(mut out, row_from_setting_rc(r, ctx.platform, rc.stratum == 6, rc), ctx.limit)
+            res_insert_ranked(mut out, row_from_setting_rc_lang(r, ctx.platform, rc.stratum == 6, rc, overrides.ui_lang), ctx.limit)
         }
     }
 }

@@ -231,8 +231,9 @@ priv fn view_emit_settings_row(mut vs: LauncherViewState, s: SettingsSnapshot, r
     let cy = ry + ROW_H * 0.5
     let right = PANEL_W - SPINE_X
     view_emit_row_symbol_tile(mut vs, row_icon_rect(ry), RowSymbolTile { symbol: row.symbol(), selected: is_sel }, clip, LAYER_BASE)
-    view_ink_text(mut vs, ui.Rect { x: ROW_TEXT_X, y: cy - 10.5, w: 320.0, h: 21.0 }, clip, row.title_for(s.platform), TYPE_ROW, 0, 0, if is_sel { Ink.Title } else { Ink.Text }, if is_sel { State.Selected } else { State.Rest })
+    view_ink_text_raw(mut vs, ui.Rect { x: ROW_TEXT_X, y: cy - 10.5, w: 320.0, h: 21.0 }, clip, l10n_setting_row_title(row, s.platform, vs.lang), TYPE_ROW, 0, 0, if is_sel { Ink.Title } else { Ink.Text }, if is_sel { State.Selected } else { State.Rest })
     match row {
+        SettingRow.Language => view_emit_settings_value(mut vs, cy, s.ui_lang.label(), is_sel, clip)
         SettingRow.Appearance => view_emit_settings_value(mut vs, cy, s.appearance, is_sel, clip)
         SettingRow.Accent => view_emit_accent_swatches(mut vs, ry, s.accent, clip)
         SettingRow.AppIcon => view_emit_app_icon_drill(mut vs, ry, s.app_icon_summary, s.app_icon_thumb, is_sel, clip)
@@ -311,7 +312,7 @@ priv fn view_emit_settings_row(mut vs: LauncherViewState, s: SettingsSnapshot, r
 @budget(max_heap_allocs: 0)
 priv fn settings_enter_label(row: SettingRow) -> str {
     match row {
-        SettingRow.Appearance | SettingRow.Accent | SettingRow.UiScale | SettingRow.LabsFocusedSearch | SettingRow.Glass | SettingRow.ClipRetention | SettingRow.ClipMaxItems | SettingRow.ClipMaxBytes | SettingRow.ClipEnterAction | SettingRow.LabsExpandMotion | SettingRow.EmojiSkinTone | SettingRow.WindowGaps | SettingRow.AlmostMaximizeSize | SettingRow.WindowCycling => "Next"
+        SettingRow.Language | SettingRow.Appearance | SettingRow.Accent | SettingRow.UiScale | SettingRow.LabsFocusedSearch | SettingRow.Glass | SettingRow.ClipRetention | SettingRow.ClipMaxItems | SettingRow.ClipMaxBytes | SettingRow.ClipEnterAction | SettingRow.LabsExpandMotion | SettingRow.EmojiSkinTone | SettingRow.WindowGaps | SettingRow.AlmostMaximizeSize | SettingRow.WindowCycling => "Next"
         SettingRow.ClipIgnoredApps | SettingRow.ClipIgnoredPatterns | SettingRow.FileIncludeFolders | SettingRow.FileIgnorePatterns => "Edit"
         SettingRow.OpenCodeUrl => "Edit"
         SettingRow.OpenCodePassword | SettingRow.Hyperkey | SettingRow.Applications | SettingRow.Aliases | SettingRow.FallbackCommands => "Edit"

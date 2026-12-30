@@ -1,0 +1,177 @@
+/// Chinese localization and trilingual (Chinese + Pinyin + English) search keywords for all
+/// built-in Switchblade commands.
+namespace switchblade
+
+priv struct CmdL10n {
+    title: str
+    subtitle: str
+    kws: str
+}
+
+priv fn l10n_cmd_entry(slug: str) -> Option<CmdL10n> {
+    match slug {
+        "cmd:clipboard" => .Some(CmdL10n { title: "剪贴板历史", subtitle: "搜索已复制的文本与图片", kws: "剪贴板 剪切板 粘贴板 历史 jiantieban jtb lishi ls" })
+        "cmd:paste_deck" => .Some(CmdL10n { title: "粘贴栈", subtitle: "按先进先出顺序逐条粘贴队列中的内容", kws: "粘贴栈 队列 连续粘贴 zhantiezhan ztz duilie dl" })
+        "cmd:emoji" => .Some(CmdL10n { title: "表情符号", subtitle: "搜索并复制 Emoji 表情", kws: "表情 表情符号 颜文字 biaoqing bq bqfh emoji" })
+        "cmd:gif" => .Some(CmdL10n { title: "搜索 GIF 动图", subtitle: "搜索动图或将链接转为 GIF", kws: "动图 表情包 gif dongtu dt biaoqingbao bqb" })
+        "cmd:camera" => .Some(CmdL10n { title: "相机", subtitle: "镜子预览与拍照", kws: "相机 摄像头 镜子 自拍 拍照 xiangji xj jingzi zipai" })
+        "cmd:processes" => .Some(CmdL10n { title: "进程管理", subtitle: "查看进程与监听端口", kws: "进程 端口 结束进程 强杀 jincheng jc duankou dk" })
+        "cmd:weather" => .Some(CmdL10n { title: "天气", subtitle: "当前天气与未来 7 天预报", kws: "天气 预报 气温 降雨 风速 tianqi tq yubao yb" })
+        "cmd:schedule" => .Some(CmdL10n { title: "日程安排", subtitle: "即将开始的日历事件与会议", kws: "日程 日历 会议 安排 richeng rc rili rl huiyi hy" })
+        "cmd:search_files" => .Some(CmdL10n { title: "搜索文件", subtitle: "浏览并模糊搜索所有已索引文件", kws: "搜索文件 文件 查找 目录 sousuowenjian sswj wenjian wj" })
+        "cmd:search_screenshots" => .Some(CmdL10n { title: "搜索截图", subtitle: "按名称或识别文字查找磁盘上的截图", kws: "搜索截图 截图 截屏 sousuojietu ssjt jietu jt jieping jp" })
+        "cmd:chat" => .Some(CmdL10n { title: "AI 问答", subtitle: "通过 OpenCode 获取快速只读回答", kws: "ai问答 问答 聊天 助手 对话 wenda wd liaotian lt" })
+        "cmd:dictionary" => .Some(CmdL10n { title: "词典与同义词", subtitle: "查询释义、同义词与词源", kws: "词典 字典 翻译 释义 同义词 词源 cidian cd zidian zd" })
+        "cmd:timers" => .Some(CmdL10n { title: "计时器与倒计时", subtitle: "倒计时、闹钟、提醒与秒表", kws: "计时器 倒计时 闹钟 提醒 秒表 番茄钟 jishiqi jsq daojishi djs naozhong nz miaobiao mb" })
+        "cmd:tabs" => .Some(CmdL10n { title: "浏览器标签页", subtitle: "搜索并切换已打开的浏览器标签页", kws: "浏览器标签页 标签页 网页 切换 liulanqi biaoqianye bqy" })
+        "cmd:windows" => .Some(CmdL10n { title: "切换窗口", subtitle: "搜索并切换已打开的应用窗口", kws: "切换窗口 窗口 切屏 qiehuanchuangkou qhck chuangkou ck" })
+        "cmd:storage" => .Some(CmdL10n { title: "存储空间", subtitle: "按文件夹与文件分析磁盘占用", kws: "存储 磁盘 空间 占用 清理 大文件 cunchu cc cipan cp kongjian kj" })
+        "cmd:media_play_pause" => .Some(CmdL10n { title: "播放 / 暂停媒体", subtitle: "控制音乐、Spotify 或浏览器播放", kws: "播放 暂停 音乐 媒体 bofang bf zanting zt yinyue yy" })
+        "cmd:media_next" => .Some(CmdL10n { title: "下一首", subtitle: "跳过到下一曲目", kws: "下一首 切歌 跳过 xiayishou xys qiege qg" })
+        "cmd:media_prev" => .Some(CmdL10n { title: "上一首", subtitle: "返回上一曲目", kws: "上一首 上一曲 shangyishou sys" })
+        "cmd:media_copy" => .Some(CmdL10n { title: "复制正在播放", subtitle: "复制当前曲目标题与歌手", kws: "复制正在播放 歌名 正在播放 zhengzaibofang zzbf" })
+        "cmd:pick_color" => .Some(CmdL10n { title: "屏幕取色", subtitle: "从屏幕任意位置采集颜色", kws: "取色 吸管 颜色 色彩 quse qs xiguan xg yanse ys" })
+        "cmd:glass_settings" => .Some(CmdL10n { title: "玻璃材质设置", subtitle: "调节玻璃透明度、背景、边缘与磨砂", kws: "玻璃 材质 模糊 透明度 boli bl maoboli mbl" })
+        "cmd:widgets" => .Some(CmdL10n { title: "小组件", subtitle: "自定义主面板小组件及股票/加密价格", kws: "小组件 卡片 股票 加密货币 xiaozujian xzj kapian kp" })
+        "cmd:sleep_displays" => .Some(CmdL10n { title: "关闭显示器", subtitle: "让显示器进入休眠", kws: "关闭显示器 息屏 关屏 显示器休眠 xiping xp guanping gp" })
+        "cmd:lock_screen" => .Some(CmdL10n { title: "锁定屏幕", subtitle: "立即锁定当前设备", kws: "锁屏 锁定屏幕 锁定 suoping sp suoding sd" })
+        "cmd:screen_saver" => .Some(CmdL10n { title: "启动屏幕保护", subtitle: "启动系统屏幕保护程序", kws: "屏保 屏幕保护 pingbao pb" })
+        "cmd:dark_mode" => .Some(CmdL10n { title: "切换深色模式", subtitle: "切换系统深色 / 浅色外观", kws: "深色模式 浅色模式 暗黑模式 夜间模式 shensemoshi ssms anhei ah" })
+        "cmd:empty_trash" => .Some(CmdL10n { title: "清倒废纸篓", subtitle: "永久清空废纸篓中的所有项目", kws: "清倒废纸篓 清空回收站 垃圾桶 qingdaofeilou qkfeizhilou ljt" })
+        "cmd:reindex_files" => .Some(CmdL10n { title: "重建应用与文件索引", subtitle: "重新扫描应用并重建文件索引", kws: "重建索引 刷新索引 重新扫描 chongjiansuoyin cjsy suoyin sy" })
+        "cmd:reload_apps" => .Some(CmdL10n { title: "重新加载应用", subtitle: "重新扫描已安装的应用程序", kws: "重新加载应用 刷新应用 chongxinjiazai cxjz yingyong yy" })
+        "cmd:reset_all_ranking" => .Some(CmdL10n { title: "重置所有排序记忆", subtitle: "清除所有学习的频率与查询历史", kws: "重置排序 清除历史 频率 chongzhipaixu czpx" })
+        "cmd:unhide_items" => .Some(CmdL10n { title: "取消隐藏所有项目", subtitle: "恢复所有被隐藏的应用与文件", kws: "取消隐藏 恢复隐藏 quxiaoyincang qxyc" })
+        "cmd:audio" => .Some(CmdL10n { title: "音频与音量", subtitle: "切换输入输出设备并调节音量", kws: "音频 音量 声音 扬声器 耳机 麦克风 yinpin yp yinliang yl shengyin sy" })
+        "cmd:bluetooth" => .Some(CmdL10n { title: "蓝牙", subtitle: "连接与断开已配对的蓝牙设备", kws: "蓝牙 耳机 键盘 鼠标 连接 lanya ly" })
+        "cmd:audio_mute" => .Some(CmdL10n { title: "切换静音", subtitle: "静音或取消系统静音", kws: "静音 取消静音 jingyin jy" })
+        "cmd:audio_vol_up" => .Some(CmdL10n { title: "增大音量", subtitle: "系统音量提高 10%", kws: "增大音量 提高音量 加音量 声音大 zengdayinliang zdyl" })
+        "cmd:audio_vol_down" => .Some(CmdL10n { title: "减小音量", subtitle: "系统音量降低 10%", kws: "减小音量 降低音量 减音量 声音小 jianxiaoyinliang jxyl" })
+        "cmd:audio_next_output" => .Some(CmdL10n { title: "下一输出设备", subtitle: "切换到下一个音频输出设备", kws: "输出设备 扬声器 耳机 切换输出 shuchushebei scsb" })
+        "cmd:audio_next_input" => .Some(CmdL10n { title: "下一输入设备", subtitle: "切换到下一个麦克风输入设备", kws: "输入设备 麦克风 切换输入 shurushebei srsb" })
+        "cmd:screen_ocr" => .Some(CmdL10n { title: "屏幕文字识别 (OCR)", subtitle: "框选屏幕区域并复制识别到的文字", kws: "文字识别 截图识字 ocr wenzishibie wzsb shizi sz" })
+        "cmd:snippets" => .Some(CmdL10n { title: "文本片段", subtitle: "搜索并粘贴可复用的文本模板", kws: "文本片段 片段 短语 模板 快捷输入 wenbenpianduan wbpd pianduan pd" })
+        "cmd:create_snippet" => .Some(CmdL10n { title: "新建文本片段", subtitle: "保存一条可复用的文本模板", kws: "新建片段 创建片段 添加片段 xinjianpianduan xjpd" })
+        "cmd:import_launcher" => .Some(CmdL10n { title: "从 Raycast 或 Alfred 导入", subtitle: "预览并导入文本片段与快捷链接", kws: "导入 迁移 raycast alfred daoru dr qianyi qy" })
+        "cmd:edit_quicklinks" => .Some(CmdL10n { title: "快捷链接", subtitle: "浏览、添加与编辑快捷链接", kws: "快捷链接 书签 链接 网址 kuaijielianjie kjlj shuqian sq" })
+        "cmd:save_current_page" => .Some(CmdL10n { title: "将当前网页存为快捷链接", subtitle: "把当前活动浏览器标签页保存为快捷链接", kws: "保存网页 收藏网页 当前标签页 baocunwangye bcwy" })
+        "cmd:open_scripts" => .Some(CmdL10n { title: "打开脚本文件夹", subtitle: "打开 ~/.config/switchblade/scripts", kws: "脚本文件夹 打开脚本 jiaobenwenjianjia jbwjj" })
+        "cmd:reload_scripts" => .Some(CmdL10n { title: "重新加载脚本", subtitle: "重新扫描 ~/.config/switchblade/scripts", kws: "重新加载脚本 刷新脚本 shuaxinjiaoben sxjb" })
+        "cmd:toggle_summon_hotkey" => .Some(CmdL10n { title: "切换呼出快捷键", subtitle: "在 ⌘Space 与 ⌥Space 之间切换", kws: "切换快捷键 呼出快捷键 热键 qiehuankuaijiejian qhkjj" })
+        "cmd:restore_spotlight_hotkey" => .Some(CmdL10n { title: "恢复聚焦搜索 ⌘Space", subtitle: "重新启用系统聚焦 ⌘Space 并切回 ⌥Space", kws: "恢复聚焦 恢复spotlight huifujujiao hfjj" })
+        "cmd:toggle_dock_icon" => .Some(CmdL10n { title: "切换程序坞图标", subtitle: "在程序坞中显示或隐藏 Switchblade", kws: "程序坞图标 dock图标 chengxuwutubiao cxwtb" })
+        "cmd:toggle_menu_bar_icon" => .Some(CmdL10n { title: "切换菜单栏图标", subtitle: "在菜单栏中显示或隐藏 Switchblade", kws: "菜单栏图标 托盘图标 caidanlantubiao cdltb" })
+        "cmd:reset_window_position" => .Some(CmdL10n { title: "重置窗口位置", subtitle: "将 Switchblade 面板移回默认位置", kws: "重置位置 居中 窗口位置 chongzhiweizhi czwz" })
+        "cmd:app_icon" => .Some(CmdL10n { title: "应用图标", subtitle: "选择 Switchblade 应用图标样式", kws: "应用图标 图标 皮肤 yingyongtubiao yytb tubiao tb" })
+        "cmd:copy_latest_download" => .Some(CmdL10n { title: "复制最新下载", subtitle: "复制 ~/Downloads 中的最新文件", kws: "复制最新下载 最新下载 下载 fuzhizuixinxiazai fzzxxz" })
+        "cmd:open_latest_download" => .Some(CmdL10n { title: "打开最新下载", subtitle: "打开 ~/Downloads 中的最新文件", kws: "打开最新下载 最新下载 下载 dakaizuixinxiazai dkzxxz" })
+        "cmd:settings" => .Some(CmdL10n { title: "Switchblade 设置", subtitle: "语言、强调色、玻璃、隐私与权限", kws: "设置 偏好设置 选项 语言 shezhi sz pianhao ph" })
+        "cmd:onboarding" => .Some(CmdL10n { title: "欢迎引导", subtitle: "重新体验首次启动交互引导", kws: "欢迎 引导 教程 入门 huanying hy yindao yd" })
+        "cmd:whats_new" => .Some(CmdL10n { title: "更新日志", subtitle: "查看近期版本的更新说明", kws: "更新日志 新功能 版本说明 gengxinrizhi gxrz" })
+        "cmd:update_check" => .Some(CmdL10n { title: "检查更新", subtitle: "检查 Switchblade 是否有新版本", kws: "检查更新 升级 新版本 jianchagengxin jcgx" })
+        "cmd:confetti" => .Some(CmdL10n { title: "撒花特效", subtitle: "全屏彩带庆祝动画效果", kws: "撒花 特效 庆祝 彩带 sahua sh texiao tx" })
+        "cmd:send_feedback" => .Some(CmdL10n { title: "发送反馈", subtitle: "打开 GitHub 反馈表单并附带版本信息", kws: "反馈 报告问题 建议 fankui fk" })
+        "cmd:quit" => .Some(CmdL10n { title: "退出 Switchblade", subtitle: "关闭并退出启动器", kws: "退出 关闭 结束 tuichu tc guanbi gb" })
+        "cmd:restart" => .Some(CmdL10n { title: "重启电脑", subtitle: "重新启动当前设备", kws: "重启 重新启动 chongqi cq" })
+        "cmd:shut_down" => .Some(CmdL10n { title: "关机", subtitle: "关闭当前设备电源", kws: "关机 关闭电脑 guanji gj" })
+        "cmd:log_out" => .Some(CmdL10n { title: "注销登录", subtitle: "退出当前用户会话", kws: "注销 退出登录 登出 zhuxiao zx dengchu dc" })
+        "cmd:sleep" => .Some(CmdL10n { title: "睡眠", subtitle: "让设备进入睡眠状态", kws: "睡眠 休眠 待机 shuimian sm xiumian xm" })
+        "cmd:eject_disks" => .Some(CmdL10n { title: "推出所有磁盘", subtitle: "卸载并推出外部磁盘与镜像", kws: "推出磁盘 卸载 弹出 u盘 tuichucipan tccp" })
+        "cmd:mic_mute" => .Some(CmdL10n { title: "切换麦克风静音", subtitle: "静音或取消静音默认麦克风", kws: "麦克风静音 闭麦 开麦 静音 maikefeng mkf bimai" })
+        "cmd:keep_awake" => .Some(CmdL10n { title: "保持唤醒", subtitle: "防止设备自动休眠或锁屏", kws: "保持唤醒 防休眠 咖啡 常亮 baochihuanxing bchx fangxiumian fxm" })
+        "cmd:hidden_files" => .Some(CmdL10n { title: "切换隐藏文件", subtitle: "在访达中显示或隐藏隐藏文件", kws: "隐藏文件 显示隐藏 点文件 yincangwenjian ycwj" })
+        "cmd:show_desktop" => .Some(CmdL10n { title: "显示桌面", subtitle: "收起窗口并显示桌面", kws: "显示桌面 桌面 xianshizhuomian xszm" })
+        "cmd:hide_other_apps" => .Some(CmdL10n { title: "隐藏其他所有应用", subtitle: "隐藏除当前应用外的所有窗口", kws: "隐藏其他 专注 yincangqita ycqt" })
+        "cmd:unhide_apps" => .Some(CmdL10n { title: "显示所有应用", subtitle: "恢复显示所有被隐藏的应用程序", kws: "显示所有 取消隐藏 xianshisuoyou xssy" })
+        "cmd:restart_frontmost_app" => .Some(CmdL10n { title: "重启当前应用", subtitle: "退出并重新启动前台活动应用", kws: "重启应用 重启当前 chongqiyingyong cqyy" })
+        "cmd:dismiss_notifications" => .Some(CmdL10n { title: "清除所有通知", subtitle: "关闭通知中心中的横幅通知", kws: "清除通知 关闭通知 通知 qingchutongzhi qctz" })
+        "cmd:open_trash" => .Some(CmdL10n { title: "打开废纸篓", subtitle: "在访达中打开废纸篓", kws: "打开废纸篓 废纸篓 回收站 dakaifeizhilou dkfzl" })
+        "cmd:menu_items" => .Some(CmdL10n { title: "搜索菜单项", subtitle: "搜索并触发当前应用菜单栏指令", kws: "菜单项 菜单栏 指令 sousuocaidan sscd caidan cd" })
+        "cmd:join_next_meeting" => .Some(CmdL10n { title: "加入下一场会议", subtitle: "打开 Meet、Zoom、Teams 或 FaceTime 视频会议", kws: "加入会议 视频会议 会议 jiaruhuiyi jrhy huiyi hy" })
+        "cmd:create_event" => .Some(CmdL10n { title: "创建日程", subtitle: "用自然语言快速添加日历事件", kws: "创建日程 新建日程 添加事件 chuangjianricheng cjrc" })
+        "cmd:calc_history" => .Some(CmdL10n { title: "计算历史", subtitle: "浏览、复制并粘贴最近的计算与换算", kws: "计算历史 计算器 历史 换算 jisuanlishi jsls jisuanqi jsq" })
+        "cmd:contacts" => .Some(CmdL10n { title: "通讯录", subtitle: "搜索联系人、生日与快捷操作", kws: "通讯录 联系人 电话 邮箱 生日 tongxunlu txl lianxiren lxr" })
+        "cmd:system_monitor" => .Some(CmdL10n { title: "系统监视器", subtitle: "查看 CPU、内存、磁盘、电池与网络", kws: "系统监视器 监控 性能 内存 cpu xitongjianshiqi xtjsq" })
+        "cmd:translate" => .Some(CmdL10n { title: "翻译", subtitle: "双栏对照实时翻译文本", kws: "翻译 中英翻译 英译中 fanyi fy" })
+        "cmd:scratchpad" => .Some(CmdL10n { title: "便签", subtitle: "随手记录持久化的快捷笔记", kws: "便签 笔记 备忘录 草稿 bianqian bq biji bj" })
+        "cmd:default_ai_model" => .Some(CmdL10n { title: "设置默认 AI 命令模型", subtitle: "编辑或重置 OpenCode 默认模型", kws: "默认模型 ai模型 大模型 moxing mx" })
+        "cmd:quit-all-apps" => .Some(CmdL10n { title: "退出所有应用", subtitle: "安全退出所有已打开的应用程序", kws: "退出所有 全部退出 关闭所有 tuichusuoyou tcsy" })
+        "cmd:quit-all-other-apps" => .Some(CmdL10n { title: "退出其他所有应用", subtitle: "退出除当前应用外的所有应用程序", kws: "退出其他 关闭其他 tuichuqita tcqt" })
+        "cmd:window_left_half" => .Some(CmdL10n { title: "左半屏", subtitle: "将当前窗口贴靠到左半屏", kws: "窗口 左半屏 分屏 贴靠 zuobanping zbp" })
+        "cmd:window_right_half" => .Some(CmdL10n { title: "右半屏", subtitle: "将当前窗口贴靠到右半屏", kws: "窗口 右半屏 分屏 贴靠 youbanping ybp" })
+        "cmd:window_top_half" => .Some(CmdL10n { title: "上半屏", subtitle: "将当前窗口贴靠到上半屏", kws: "窗口 上半屏 分屏 shangbanping sbp" })
+        "cmd:window_bottom_half" => .Some(CmdL10n { title: "下半屏", subtitle: "将当前窗口贴靠到下半屏", kws: "窗口 下半屏 分屏 xiabanping xbp" })
+        "cmd:window_center_half" => .Some(CmdL10n { title: "居中半屏", subtitle: "将当前窗口居中调整为半屏宽度", kws: "窗口 居中半屏 居中 juzhongbanping jzbp" })
+        "cmd:window_first_third" => .Some(CmdL10n { title: "左侧三分之一", subtitle: "将当前窗口贴靠到左侧 1/3", kws: "窗口 三分之一 左三分之一 sanfenzhiyi sfzy" })
+        "cmd:window_center_third" => .Some(CmdL10n { title: "中间三分之一", subtitle: "将当前窗口贴靠到中间 1/3", kws: "窗口 三分之一 中间 zhongjian zj" })
+        "cmd:window_last_third" => .Some(CmdL10n { title: "右侧三分之一", subtitle: "将当前窗口贴靠到右侧 1/3", kws: "窗口 三分之一 右三分之一 yousanfenzhiyi" })
+        "cmd:window_first_two_thirds" => .Some(CmdL10n { title: "左侧三分之二", subtitle: "将当前窗口扩展至左侧 2/3", kws: "窗口 三分之二 左三分之二 sanfenzhier sfze" })
+        "cmd:window_last_two_thirds" => .Some(CmdL10n { title: "右侧三分之二", subtitle: "将当前窗口扩展至右侧 2/3", kws: "窗口 三分之二 右三分之二" })
+        "cmd:window_first_three_fourths" => .Some(CmdL10n { title: "左侧四分之三", subtitle: "将当前窗口扩展至左侧 3/4", kws: "窗口 四分之三 左四分之三 sifenzhisan sfzs" })
+        "cmd:window_center_three_fourths" => .Some(CmdL10n { title: "居中四分之三", subtitle: "将当前窗口居中调整为 3/4 宽度", kws: "窗口 四分之三 居中" })
+        "cmd:window_last_three_fourths" => .Some(CmdL10n { title: "右侧四分之三", subtitle: "将当前窗口扩展至右侧 3/4", kws: "窗口 四分之三 右四分之三" })
+        "cmd:window_top_center_sixth" => .Some(CmdL10n { title: "顶部居中六分之一", subtitle: "将当前窗口贴靠到顶部居中 1/6", kws: "窗口 六分之一 顶部居中 liufenzhiyi" })
+        "cmd:window_top_left_quarter" => .Some(CmdL10n { title: "左上角四分之一", subtitle: "将当前窗口贴靠到左上角", kws: "窗口 左上角 四分之一 zuoshangjiao zsj" })
+        "cmd:window_top_right_quarter" => .Some(CmdL10n { title: "右上角四分之一", subtitle: "将当前窗口贴靠到右上角", kws: "窗口 右上角 四分之一 youshangjiao ysj" })
+        "cmd:window_bottom_left_quarter" => .Some(CmdL10n { title: "左下角四分之一", subtitle: "将当前窗口贴靠到左下角", kws: "窗口 左下角 四分之一 zuoxiajiao zxj" })
+        "cmd:window_bottom_right_quarter" => .Some(CmdL10n { title: "右下角四分之一", subtitle: "将当前窗口贴靠到右下角", kws: "窗口 右下角 四分之一 youxiajiao yxj" })
+        "cmd:window_maximize" => .Some(CmdL10n { title: "最大化窗口", subtitle: "让当前窗口铺满可用显示区域", kws: "窗口 最大化 铺满 放大 zuidahua zdh" })
+        "cmd:window_almost_maximize" => .Some(CmdL10n { title: "近似最大化", subtitle: "留边距居中放大当前窗口", kws: "窗口 近似最大化 留白 jinsizuidahua jszdh" })
+        "cmd:window_maximize_width" => .Some(CmdL10n { title: "横向最大化", subtitle: "将当前窗口宽度拉伸至满屏", kws: "窗口 横向最大化 最大宽度 hengxiang hx" })
+        "cmd:window_maximize_height" => .Some(CmdL10n { title: "纵向最大化", subtitle: "将当前窗口高度拉伸至满屏", kws: "窗口 纵向最大化 最大高度 zongxiang zx" })
+        "cmd:window_center" => .Some(CmdL10n { title: "窗口居中", subtitle: "不改变大小并居中当前窗口", kws: "窗口 居中 移到中间 juzhong jz" })
+        "cmd:window_reasonable_size" => .Some(CmdL10n { title: "合理尺寸", subtitle: "将当前窗口调整为舒适尺寸并居中", kws: "窗口 合理尺寸 默认大小 helichicun hlcc" })
+        "cmd:window_restore" => .Some(CmdL10n { title: "还原窗口", subtitle: "恢复当前窗口上一个位置与大小", kws: "窗口 还原 撤销 huanyuan hy" })
+        "cmd:window_next_display" => .Some(CmdL10n { title: "移至下一显示器", subtitle: "将当前窗口移动到下一个屏幕", kws: "窗口 下一显示器 外接屏 副屏 xiayixianshiqi xyxsq" })
+        "cmd:window_previous_display" => .Some(CmdL10n { title: "移至上一显示器", subtitle: "将当前窗口移动到上一个屏幕", kws: "窗口 上一显示器 屏幕 shangyixianshiqi syxsq" })
+        "cmd:window_make_larger" => .Some(CmdL10n { title: "放大窗口", subtitle: "对称增大当前窗口尺寸", kws: "窗口 放大 变大 fangda fd" })
+        "cmd:window_make_smaller" => .Some(CmdL10n { title: "缩小窗口", subtitle: "对称减小当前窗口尺寸", kws: "窗口 缩小 变小 suoxiao sx" })
+        "cmd:window_move_up" => .Some(CmdL10n { title: "向上微移窗口", subtitle: "将当前窗口向上移动一点", kws: "窗口 上移 向上移动 shangyi sy" })
+        "cmd:window_move_down" => .Some(CmdL10n { title: "向下微移窗口", subtitle: "将当前窗口向下移动一点", kws: "窗口 下移 向下移动 xiayi xy" })
+        "cmd:window_move_left" => .Some(CmdL10n { title: "向左微移窗口", subtitle: "将当前窗口向左移动一点", kws: "窗口 左移 向左移动 zuoyi zy" })
+        "cmd:window_move_right" => .Some(CmdL10n { title: "向右微移窗口", subtitle: "将当前窗口向右移动一点", kws: "窗口 右移 向右移动 youyi yy" })
+        "cmd:window_move_to_left_edge" => .Some(CmdL10n { title: "贴靠左边缘", subtitle: "不改变大小移至左边缘", kws: "窗口 左边缘 贴左 zuobianyuan zby" })
+        "cmd:window_move_to_right_edge" => .Some(CmdL10n { title: "贴靠右边缘", subtitle: "不改变大小移至右边缘", kws: "窗口 右边缘 贴右 youbianyuan yby" })
+        "cmd:window_move_to_top_edge" => .Some(CmdL10n { title: "贴靠上边缘", subtitle: "不改变大小移至上边缘", kws: "窗口 上边缘 贴顶 shangbianyuan sby" })
+        "cmd:window_move_to_bottom_edge" => .Some(CmdL10n { title: "贴靠下边缘", subtitle: "不改变大小移至下边缘", kws: "窗口 下边缘 贴底 xiabianyuan xby" })
+        "cmd:window_toggle_fullscreen" => .Some(CmdL10n { title: "切换全屏", subtitle: "进入或退出原生全屏模式", kws: "窗口 全屏 切换全屏 quanping qp" })
+        _ => .None
+    }
+}
+
+/// Apply Chinese titles/subtitles and merge Chinese + Pinyin + original English keywords
+/// onto every built-in `SystemCmd` in place. When `lang == UiLang.En`, leaves `cmds` untouched.
+pub fn l10n_localize_commands(mut cmds: Vec<SystemCmd>, lang: UiLang) {
+    if lang == UiLang.En { return () }
+    for i: u64 in 0..cmds.len() {
+        let c = cmds[i]
+        if l10n_cmd_entry(c.slug) is .Some(entry) {
+            let merged_kws = std.text.lower("${entry.kws} ${c.title_lower} ${c.keywords_lower}")
+            let kws = split_query_terms(merged_kws)
+            let ws: Vec<u64> = []
+            for kw in kws { ws.push(compute_word_starts(kw)) }
+            let run_lbl = if c.action is SystemAction.KeepAwake {
+                if c.run_label == "Stop" { "停止" } else { "开始" }
+            } else {
+                c.run_label.clone()
+            }
+            cmds[i] = SystemCmd {
+                action: c.action,
+                quit_scope: c.quit_scope,
+                confirm: c.confirm,
+                bt_target: c.bt_target,
+                support: c.support,
+                slug: c.slug.clone(),
+                title: entry.title.clone(),
+                title_lower: std.text.lower(entry.title),
+                run_label: run_lbl,
+                ws_mask: compute_word_starts(entry.title),
+                subtitle: entry.subtitle.clone(),
+                keywords_lower: merged_kws,
+                kws_lower: kws,
+                kws_ws: ws,
+                symbol: c.symbol.clone(),
+            }
+        }
+    }
+}

@@ -120,7 +120,12 @@ priv fn app_encode_frame(mut st: LauncherState, mut vs: LauncherViewState, t_ns:
     }
     let now_s = now_epoch_s()
     if st.mode is ViewMode.Root && st.overlay.dev_inspect.open { let _ = app_dev_inspect_ensure(mut st, now_s) }
-    render_launcher(mut vs, st, opts, now_s, t_ns)
+    vs.lang = st.overrides.ui_lang
+    if vs.lang == UiLang.ZhCN {
+        provide { TextMeasure.ZhCN } { render_launcher(mut vs, st, opts, now_s, t_ns) }
+    } else {
+        render_launcher(mut vs, st, opts, now_s, t_ns)
+    }
 }
 
 /// Announce the focused app once, not on every animation frame or background launch.

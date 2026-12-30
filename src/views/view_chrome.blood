@@ -155,7 +155,7 @@ priv fn view_emit_footer_left(mut vs: LauncherViewState, left: FooterLeft, toast
         let text_r = ui.Rect { x: text_x, y: FOOTER_CAP_Y, w: text_w, h: 20.0 }
         let ink = if has_toast { tint } else if left.accent { Ink.Quiet } else { Ink.Faint }
         let st = if lit { State.Rest } else { State.Selected }
-        view_text(mut vs, text_r, text_r, if has_toast { toast } else { left.label }, size: TYPE_UI, weight: 1, align: RUN_OV, ink: ink, state: st)
+        view_text(mut vs, text_r, text_r, if has_toast { toast } else { l10n_mode_name(vs.lang, left.label) }, size: TYPE_UI, weight: 1, align: RUN_OV, ink: ink, state: st)
     }
 }
 
@@ -221,21 +221,21 @@ priv fn view_emit_search_input(
         let run_r = ui.Rect { x: input_x - scroll_x, y: 11.0, w: run_w, h: 34.0 }
         if has_pre {
             let preview = vs.query_preedit.preview.clone()
-            view_text(mut vs, run_r, input_clip, preview, size: TYPE_SEARCH, align: RUN_OV, ink: Ink.Title, state: State.Selected)
+            view_text_raw(mut vs, run_r, input_clip, preview, size: TYPE_SEARCH, align: RUN_OV, ink: Ink.Title, state: State.Selected)
             if vs.query_preedit.x1 > vs.query_preedit.x0 {
                 let ux = input_x + vs.query_preedit.x0 - scroll_x
                 let uw = vs.query_preedit.x1 - vs.query_preedit.x0
                 view_layer_box(mut vs, ui.Rect { x: ux, y: 38.0, w: uw, h: 1.5 }, input_clip, LAYER_OV_ROUND, 0.75, 0.0, vs.th.mode.ink_row(Ink.Title, State.Rest).with_alpha(0.55), ui.Color.clear())
             }
         } else {
-            view_text(mut vs, run_r, input_clip, query, size: TYPE_SEARCH, align: RUN_OV, ink: Ink.Title, state: State.Selected)
+            view_text_raw(mut vs, run_r, input_clip, query, size: TYPE_SEARCH, align: RUN_OV, ink: Ink.Title, state: State.Selected)
         }
         if !has_pre && sopts.ghost.len() > 0 && !has_sel {
             let ghost_x = input_x + cx_rel - scroll_x + 2.0
             let ghost_w = (input_x + input_w) - ghost_x
             if ghost_w > 4.0 {
                 let ghost_clip = ui.Rect { x: ghost_x, y: 9.0, w: ghost_w, h: 38.0 }
-                view_text(mut vs, ui.Rect { x: ghost_x, y: 11.0, w: ghost_w, h: 34.0 }, ghost_clip, sopts.ghost, size: TYPE_SEARCH, align: RUN_OV, ink: Ink.Faint)
+                view_text_raw(mut vs, ui.Rect { x: ghost_x, y: 11.0, w: ghost_w, h: 34.0 }, ghost_clip, sopts.ghost, size: TYPE_SEARCH, align: RUN_OV, ink: Ink.Faint)
             }
         }
     } else {

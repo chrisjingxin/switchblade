@@ -4,9 +4,9 @@
 namespace switchblade
 
 @derive(Eq, Copy)
-pub enum SettingRow { LoginItem, MenuBarIcon, DockIcon, MeetingNotifications, SnippetsAutoExpand, DefaultCurrency, EmojiSkinTone, WindowGaps, AlmostMaximizeSize, WindowCycling, ScreenShare, ImportLauncher, FilesInSearch, FileIncludeFolders, FileIgnorePatterns, ClipInSearch, LabsHideRowTypes, LabsInlineGhost, Applications, Aliases, FallbackCommands, Appearance, Glass, Accent, UiScale, LabsFocusedSearch, Widgets, AppIcon, SummonHotkey, CmdTabSwitcher, Hyperkey, HotkeyToggleVisibility, ClipboardHistory, ClipEnterAction, LinkPreviews, ClipRetention, ClipMaxItems, ClipMaxBytes, ClipIgnoredApps, ClipIgnoredPatterns, ClipIgnoreSecrets, ExtensionsFolder, AiCommandsModel, OpenCodeUrl, OpenCodePassword, OpenCodeCliHint, Accessibility, Camera, Calendar, Contacts, AutoUpdates, CheckUpdates, SendFeedback, LabsExpandMotion, GlassKnobs }
+pub enum SettingRow { Language, LoginItem, MenuBarIcon, DockIcon, MeetingNotifications, SnippetsAutoExpand, DefaultCurrency, EmojiSkinTone, WindowGaps, AlmostMaximizeSize, WindowCycling, ScreenShare, ImportLauncher, FilesInSearch, FileIncludeFolders, FileIgnorePatterns, ClipInSearch, LabsHideRowTypes, LabsInlineGhost, Applications, Aliases, FallbackCommands, Appearance, Glass, Accent, UiScale, LabsFocusedSearch, Widgets, AppIcon, SummonHotkey, CmdTabSwitcher, Hyperkey, HotkeyToggleVisibility, ClipboardHistory, ClipEnterAction, LinkPreviews, ClipRetention, ClipMaxItems, ClipMaxBytes, ClipIgnoredApps, ClipIgnoredPatterns, ClipIgnoreSecrets, ExtensionsFolder, AiCommandsModel, OpenCodeUrl, OpenCodePassword, OpenCodeCliHint, Accessibility, Camera, Calendar, Contacts, AutoUpdates, CheckUpdates, SendFeedback, LabsExpandMotion, GlassKnobs }
 
-priv const SETTING_ROW_COUNT: u64 = 55
+priv const SETTING_ROW_COUNT: u64 = 56
 
 pub struct SettingMeta {
     pub row: SettingRow
@@ -22,6 +22,7 @@ pub struct SettingMeta {
 
 pub fn SettingRow.meta(r: SettingRow) -> SettingMeta {
     match r {
+        .Language => SettingMeta { row: SettingRow.Language, support: PlatformSupport.All, slug: "language", title: "Language", symbol: "globe", section: SettingsSection.General, keywords: "language locale chinese english 简体中文 中文 英文 语言 yuyan yy zhongwen general", linux_keywords: "", cycles: true }
         .Appearance => SettingMeta { row: SettingRow.Appearance, support: PlatformSupport.All, slug: "appearance", title: "Appearance", symbol: "sun.max", section: SettingsSection.Appearance, keywords: "appearance theme dark light mode system auto automatic night day", linux_keywords: "", cycles: true }
         .Accent => SettingMeta { row: SettingRow.Accent, support: PlatformSupport.All, slug: "accent", title: "Accent", symbol: "paintpalette.fill", section: SettingsSection.Appearance, keywords: "color colour theme tint sapphire monochrome copper teal appearance", linux_keywords: "", cycles: true }
         .AppIcon => SettingMeta { row: SettingRow.AppIcon, support: PlatformSupport.MacAndWindows, slug: "app_icon", title: "App Icon", symbol: "app.badge", section: SettingsSection.Appearance, keywords: "edition badge squircle vamp velvet comb spork bubble wand tulip flower scoop thread icon studio finish appearance", linux_keywords: "", cycles: false }
@@ -81,8 +82,8 @@ pub fn SettingRow.meta(r: SettingRow) -> SettingMeta {
 }
 
 /// Every row in list order: grouped by tab, and within a tab the everyday choices first.
-priv const SETTING_ROWS: [SettingRow; 55] = [
-    SettingRow.LoginItem, SettingRow.MenuBarIcon, SettingRow.DockIcon, SettingRow.MeetingNotifications,
+priv const SETTING_ROWS: [SettingRow; 56] = [
+    SettingRow.Language, SettingRow.LoginItem, SettingRow.MenuBarIcon, SettingRow.DockIcon, SettingRow.MeetingNotifications,
     SettingRow.SnippetsAutoExpand, SettingRow.DefaultCurrency, SettingRow.EmojiSkinTone, SettingRow.WindowGaps,
     SettingRow.AlmostMaximizeSize, SettingRow.WindowCycling, SettingRow.ScreenShare, SettingRow.ImportLauncher,
     SettingRow.FilesInSearch, SettingRow.FileIncludeFolders, SettingRow.FileIgnorePatterns, SettingRow.ClipInSearch,
@@ -167,14 +168,16 @@ priv fn settings_visible_rows_for(query: str, platform: Platform) -> Vec<Setting
             out.push(r)
         } else {
             let title = m.title_on(platform)
+            let zh_title = l10n_setting_row_title(r, platform, UiLang.ZhCN)
             let kws = m.keywords_on(platform)
+            let zh_kws = l10n_setting_row_keywords(r)
             let keep: bool = true
             let all_title: bool = true
             for t in terms {
-                let in_title = setting_ascii_icontains(title, t)
+                let in_title = setting_ascii_icontains(title, t) || setting_ascii_icontains(zh_title, t)
                 if !in_title {
                     all_title = false
-                    if find_sub_from(kws, t, 0) is .None {
+                    if (find_sub_from(kws, t, 0) is .None) && (find_sub_from(zh_kws, t, 0) is .None) {
                         keep = false
                         break ()
                     }
@@ -261,6 +264,9 @@ priv fn app_sync_hotkey_cmds(mut st: LauncherState) {
             st.catalog.cmds[i] = cmd_make(SystemAction.ToggleSummonHotkey, CmdText { title: title.clone(), subtitle: sub.clone(), keywords: kws.clone(), symbol: "command.square" })
         }
     }
+    if st.overrides.ui_lang == UiLang.ZhCN {
+        l10n_localize_commands(mut st.catalog.cmds, UiLang.ZhCN)
+    }
 }
 
 priv fn app_refresh_permissions(mut st: LauncherState, host: HostHandle, now_ns: u64) needs { AppServices } {
@@ -307,6 +313,7 @@ pub struct SettingsSnapshot {
     pub ui_scale: str = "default"
     pub ui_scale_label: str = "Default (100%)"
     pub ui_scale_factor: f32 = 1.0
+    pub ui_lang: UiLang = UiLang.En
     pub glass: str
     pub glass_chips: Vec<GlassChip> = []
     pub glass_id: u64 = 1
@@ -403,6 +410,7 @@ priv fn settings_snapshot(st: LauncherState) -> SettingsSnapshot {
         ui_scale: scale_slug.clone(),
         ui_scale_label: ui_scale_label(scale_slug),
         ui_scale_factor: ui_scale_factor(scale_slug),
+        ui_lang: st.overrides.ui_lang,
         glass_chips: GlassSlots.chips(st.panel.glass_slots),
         glass_id: glass_preset_id(st.panel.glass.preset),
         glass: glass_preset_name(st.panel.glass.preset),
@@ -580,6 +588,21 @@ priv fn app_settings_step_clip(mut st: LauncherState, host: HostHandle, row: Set
     st.dirty = true
 }
 
+priv fn app_step_ui_lang(mut st: LauncherState, host: HostHandle, now_ns: u64) needs { AppServices } {
+    st.overrides.ui_lang = st.overrides.ui_lang.toggle()
+    st.overrides.ui_lang_set = true
+    let cmds = builtin_commands_for(st.platform)
+    l10n_localize_commands(mut cmds, st.overrides.ui_lang)
+    st.catalog.cmds = cmds
+    let panes = settings_panes_for(st.platform)
+    l10n_localize_panes(mut panes, st.overrides.ui_lang)
+    st.catalog.panes = panes
+    host_haptic(host, HapticKind.Alignment)
+    let msg = if st.overrides.ui_lang == UiLang.ZhCN { "语言已切换为简体中文" } else { "Language switched to English" }
+    app_save_overrides_toast(mut st, msg, now_ns)
+    st.dirty = true
+}
+
 priv fn app_step_ui_scale(mut st: LauncherState, host: HostHandle, forward: bool, now_ns: u64) needs { AppServices } {
     st.overrides.ui_scale = ui_scale_step(st.overrides.ui_scale, if forward { 1 } else { -1 })
     if st.is_live() { let _ = host_set_ui_scale(host, ui_scale_milli(st.overrides.ui_scale)) }
@@ -666,7 +689,9 @@ priv fn app_settings_request_perm(mut st: LauncherState, host: HostHandle, kind:
 /// Step the selected row's value: accent, UI scale, default panel, glass preset, clip policy, or Labs expand motion.
 priv fn app_settings_step(mut st: LauncherState, host: HostHandle, forward: bool, now_ns: u64) needs { AppServices, std.sys.Fs, std.sys.Clock } {
     let row = settings_selected_row(st) ?? return ()
-    if row == SettingRow.Appearance {
+    if row == SettingRow.Language {
+        app_step_ui_lang(mut st, host, now_ns)
+    } else if row == SettingRow.Appearance {
         app_settings_step_appearance(mut st, host, forward, now_ns)
     } else if row == SettingRow.Accent {
         app_settings_set_accent(mut st, host, accent_step(st.overrides.accent, forward))
@@ -698,7 +723,7 @@ priv fn app_settings_step(mut st: LauncherState, host: HostHandle, forward: bool
 priv fn app_settings_activate(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, now_ns: u64) needs { AppServices, std.sys.Fs, std.sys.Clock } {
     if app_settings_hotkey_activate(mut st, host) || app_settings_ext_activate(mut st, host, now_ns) { return () }
     match settings_selected_row(st) ?? return () {
-        SettingRow.Appearance | SettingRow.Accent | SettingRow.UiScale | SettingRow.LabsFocusedSearch | SettingRow.Glass | SettingRow.LabsExpandMotion | SettingRow.EmojiSkinTone | SettingRow.WindowGaps | SettingRow.AlmostMaximizeSize | SettingRow.WindowCycling => app_settings_step(mut st, host, true, now_ns)
+        SettingRow.Language | SettingRow.Appearance | SettingRow.Accent | SettingRow.UiScale | SettingRow.LabsFocusedSearch | SettingRow.Glass | SettingRow.LabsExpandMotion | SettingRow.EmojiSkinTone | SettingRow.WindowGaps | SettingRow.AlmostMaximizeSize | SettingRow.WindowCycling => app_settings_step(mut st, host, true, now_ns)
         SettingRow.AppIcon => app_enter_mode_from_settings(mut st, mut vs, host, ViewMode.AppIcon, SettingRow.AppIcon)
         SettingRow.Widgets => app_enter_mode_from_settings(mut st, mut vs, host, ViewMode.Widgets, SettingRow.Widgets)
         SettingRow.GlassKnobs => if st.platform.is_windows() { app_settings_step_backdrop(mut st, host, true, now_ns) } else { st.panel.knobs_open = host_toggle_knobs(host, 2); st.dirty = true }

@@ -150,6 +150,12 @@ pub fn app_boot(host: HostHandle, args: Vec<str>, options: CliOptions, reuse_hos
         done: overrides.onboarding_done,
     })
     apply_first_run_defaults(mut overrides, platform, first_run)
+    let env_lang = std.os.env("SWITCHBLADE_LANG") ?? ""
+    if env_lang.len() > 0 {
+        if UiLang.from_slug(env_lang) is .Some(l) { overrides.ui_lang = l }
+    } else if !overrides.ui_lang_set {
+        overrides.ui_lang = UiLang.ZhCN
+    }
     let start_mode = if first_run { ViewMode.Onboarding } else { options.initial_mode }
     let defer_file_index = onboarding_defers_file_index(offscreen, start_mode)
     // On a visible live Windows launch of the default home root, defer the initial 40k-file walk to
@@ -325,8 +331,16 @@ pub fn app_boot(host: HostHandle, args: Vec<str>, options: CliOptions, reuse_hos
         catalog: CatalogRuntimeState {
             cat,
             usage: if usage_failed { UsageStore { read_failed: true, ..UsageStore.new() } } else if usage_raw.len() == 0 { UsageStore.new() } else { UsageStore.decode_tsv(usage_raw) },
-            cmds: builtin_commands_for(platform),
-            panes: settings_panes_for(platform),
+            cmds: {
+                let c = builtin_commands_for(platform)
+                l10n_localize_commands(mut c, overrides.ui_lang)
+                c
+            },
+            panes: {
+                let p = settings_panes_for(platform)
+                l10n_localize_panes(mut p, overrides.ui_lang)
+                p
+            },
             emojis: emoji_catalog_with_combos(emoji_combos),
             emoji_combos,
             emoji_favorites,

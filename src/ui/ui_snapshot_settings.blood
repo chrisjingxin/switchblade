@@ -3,6 +3,7 @@ namespace switchblade
 
 priv fn ui_setting_row_state(snap: SettingsSnapshot, row: SettingRow) -> (UiRole, str, Option<bool>) {
     match row {
+        SettingRow.Language => (UiRole.Row, snap.ui_lang.label(), Option<bool>.None),
         SettingRow.Appearance => (UiRole.Row, snap.appearance.clone(), Option<bool>.None),
         SettingRow.Accent => (UiRole.Row, accent_slug(snap.accent), Option<bool>.None),
         SettingRow.AppIcon => (UiRole.Row, snap.app_icon_summary.clone(), Option<bool>.None),

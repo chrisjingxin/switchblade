@@ -70,6 +70,8 @@ pub struct LauncherViewState {
     pub pop_scroll_acc: f32 = 0.0
     /// Use Ctrl/Alt keycaps on Linux and Windows.
     pub linux_keys: bool = false
+    /// Active UI localization language.
+    pub lang: UiLang = UiLang.En
     /// Live pointer coordinates in panel points, cleared on window exit, hide, or modal change.
     pub ptr_x: f32 = -1.0
     pub ptr_y: f32 = -1.0
