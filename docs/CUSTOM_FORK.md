@@ -18,15 +18,21 @@
 
 ## 3. 定期同步上游流程
 
-建议定期（如每周或上游发布新版本时）按以下顺序同步：
+上游仓库以 `dev` 为默认主干，官方 Release Tag（如 `v0.1.20`）直接打在 `upstream/dev` 上。
+
+- **日常主力使用（推荐）**：优先同步到最新官方 Release Tag（如 `v0.1.20`），版本与官方发布 **1:1 严格对齐**。
+- **尝鲜最新修复**：需要未发版的修复时，再同步 `upstream/dev`（版本号会自动带 `+dev.<sha>` 标记）。
+
+建议定期按以下顺序同步：
 
 ```sh
-# 1. 拉取上游并先检查是否有与定制功能重复的新特性
-git fetch upstream
-git log --oneline HEAD..upstream/dev
+# 1. 拉取上游分支与官方 Release Tag，先检查是否有与定制重复的新特性
+git fetch upstream --tags
+git tag -l 'v[0-9]*' --sort=-v:refname | head -n 5
+git log --oneline HEAD..v0.1.20   # 替换成最新官方 Tag，或 upstream/dev
 
-# 2. 合并上游最新代码（如有重复功能，优先保留上游实现并清理我方对应定制）
-git merge upstream/dev
+# 2. 合并上游代码（如有重复功能，优先保留上游实现并清理我方对应定制）
+git merge v0.1.20                 # 或 git merge upstream/dev
 
 # 3. 验证代码规范、死代码/Lint、关键单测、构建与动效审计
 ./scripts/style-lint.sh
@@ -39,13 +45,27 @@ git merge upstream/dev
 # 4. 确认无误后推送到自己的 fork（切勿推 dev/production）
 git push origin custom
 
-# 5. 更新本机常驻 App（见第 5 节）
+# 5. 更新本机常驻 App（会自动计算并注入定制版本号，见第 4、6 节）
 ./scripts/custom-install-app.sh
 ```
 
 > 提示：若冲突集中在上游刚重构的视图文件，先看上游新结构，再把 `src/custom/*` 的 1–5 行钩子重新接回即可；不要强行保留过时的上游旧实现。
 
-## 4. 当前定制功能清单
+## 4. 版本号与上游对应规则
+
+- **不修改上游 `VERSION` 文件**：仓库里的 `VERSION` 仅为占位默认值（`0.1.0`），官方真实版本号来自 Git Release Tag（如 `v0.1.20`）。保持 `VERSION` 不动可避免合并冲突。
+- **自动计算格式**：`<上游Tag>-custom.<定制提交数>+<上游短SHA>`
+  - 精确对齐官方 Tag 时：如 `0.1.20-custom.5+c965d63`
+  - 超出官方 Tag、跟进 `upstream/dev` 时：如 `0.1.20-custom.5+dev.8576122`
+- **自动注入且不脏工作区**：`./scripts/custom-install-app.sh` 自动通过 `SWITCHBLADE_VERSION` 注入 `Info.plist` 与 `src/build_info.blood`（通道保持 `local`），构建完成后通过 `trap` 自动还原 `src/build_info.blood`。可随时运行 `./scripts/custom-install-app.sh --print-version` 查看当前版本号。
+
+### 版本与上游对应记录表
+
+| 个人版本 | 日期 | 上游基准 | 主要变更 |
+| --- | --- | --- | --- |
+| `0.1.20-custom.5+c965d63` | 2026-12-30 | `v0.1.20` (`c965d63`) | 合并官方 `v0.1.20`；简体中文汉化 + 天气/城市本地化；Liquid Glass 多色分层图标；fork 规范与常驻安装脚本 |
+
+## 5. 当前定制功能清单
 
 | 功能 | 主要隔离文件 | 上游薄钩子 / 变更点 | 上游替代后如何退场 |
 | --- | --- | --- | --- |
@@ -53,7 +73,7 @@ git push origin custom
 | Liquid Glass 多色分层图标 | `libs/ui/mac/custom_color_icons_mac.h`、`src/custom/icon_tiles*.blood` | `libs/ui/` 新增 `ICON_HIERARCHICAL` / `ICON_RICH_COLOR` 与 `metal_mac.m` 分支；`view_components`、`view_settings`、`view_modes`、`view_hyperkey`、`view_row_icons`、`view_widget_strip` 薄钩子 | 上游提供官方彩色/多色 Liquid Glass 图标后，移除对应渲染分支、`custom_color_icons_mac.h` 与 `src/custom/icon_tiles*.blood` |
 | Fork 规范与常驻 App 安装脚本 | `docs/CUSTOM_FORK.md`、`scripts/custom-install-app.sh` | `AGENTS.md` 底部 `Fork Conventions` 短指针 | 长期保留 |
 
-## 5. macOS 正式常驻 App 安装与长期使用规范
+## 6. macOS 正式常驻 App 安装与长期使用规范
 
 定制版应作为**正式安装的 macOS App**（`/Applications/Switchblade.app`）长期使用，**不要**把 `./scripts/run.sh` 或 `./scripts/dev.sh` 当作日常启动方式。
 
