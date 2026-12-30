@@ -214,6 +214,8 @@ pub fn l10n_localize_panes(mut panes: Vec<SettingsPane>, lang: UiLang) {
                 kws_ws: ws,
                 symbol: p.symbol.clone(),
                 url: p.url.clone(),
+                search_en_lower: if p.search_en_lower.len() > 0 { p.search_en_lower.clone() } else { p.title_lower.clone() },
+                search_en_ws_mask: if p.search_en_lower.len() > 0 { p.search_en_ws_mask } else { p.ws_mask },
             }
         }
     }

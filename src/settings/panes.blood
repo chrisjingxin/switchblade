@@ -14,6 +14,9 @@ pub struct SettingsPane {
     pub kws_ws: Vec<u64>
     pub symbol: str
     pub url: str
+    /// Original English title kept when Chinese localization replaces `title`.
+    pub search_en_lower: str = ""
+    pub search_en_ws_mask: u64 = 0
 }
 
 priv struct PaneSpec { slug: str, title: str, keywords: str, symbol: str, url: str }
@@ -108,7 +111,8 @@ priv fn rank_root_panes_list(
         let p = panes[i]
         if OverrideStore.is_hidden(overrides, p.slug) { continue }
         let alias_tier = OverrideStore.alias_match_tier(overrides, p.slug, q_low)
-        let mr = res_score_titled_keywords(p.title, p.title_lower, p.ws_mask, p.kws_lower, p.kws_ws, terms)
+        let base_mr = res_score_titled_keywords(p.title, p.title_lower, p.ws_mask, p.kws_lower, p.kws_ws, terms)
+        let mr = custom_english_title_match(p.search_en_lower, p.search_en_ws_mask, terms, base_mr)
         if alias_tier > 0 || mr.lexical_cb >= min_lex {
             let cand = RankCandidate { mr, prior_cb: 1040, tie: 35000 - i, alias_tier }
             if res_rank_candidate(ranked, usage, p.slug, q_low, cand, ctx) is .Some(rc) {

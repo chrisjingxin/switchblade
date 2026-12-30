@@ -280,6 +280,9 @@ priv fn wx_region_matches(p: WxPlace, q_region: str, exact_only: bool) -> bool {
 priv fn wx_place_rank(p: WxPlace, q: str, q_city: str, q_region: str) -> u64 {
     let nm = wx_norm(p.name)
     let lbl = wx_norm(p.label())
+    let zh_q = if q_city.len() > 0 { q_city } else { q }
+    let zh_rank = custom_weather_zh_rank(p.name, zh_q)
+    if zh_rank < 5 { return zh_rank }
     if q_city.len() > 0 {
         if nm == q_city && wx_region_matches(p, q_region, true) { return 0 }
         if (nm == q_city || nm.starts_with(q_city)) && wx_region_matches(p, q_region, false) { return 1 }

@@ -1,0 +1,94 @@
+/// Chinese search adaptations: localized fallback titles, built-in quicklink aliases, Chinese emoji
+/// keyword mapping, and Chinese Weather city matching.
+namespace switchblade
+
+test "Root fallback titles and Chinese search terms localize cleanly" {
+    assert l10n_ui_text(UiLang.ZhCN, "Search Files for \"wid\"") == "在文件中搜索 “wid”"
+    assert l10n_ui_text(UiLang.ZhCN, "Search Google for \"天气\"") == "在 Google 中搜索 “天气”"
+    assert l10n_ui_text(UiLang.ZhCN, "Ask AI \"wid\"") == "询问 AI “wid”"
+    assert custom_zh_query_translate("火") == .Some("fire")
+    assert custom_zh_query_translate("开心 笑") == .Some("happy smile")
+    assert custom_zh_query_translate("fire") is .None
+    assert custom_zh_query_translate("🔥") is .None
+}
+
+test "builtin quicklinks accept Chinese and pinyin aliases in prefix, Root search, and Quicklinks view" {
+    let links = builtin_quicklinks()
+    if match_quicklink_prefix(links, "谷歌 天气") is .Some(m) {
+        assert m.id.raw == 0 && m.arg == "天气"
+        assert m.url == "https://www.google.com/search?q=%E5%A4%A9%E6%B0%94"
+    } else {
+        assert false
+    }
+    if match_quicklink_keyword(links, "油管") is .Some(link) {
+        assert link.keyword == "yt" && link.name == "YouTube"
+    } else {
+        assert false
+    }
+    let filtered = quicklinks_filter(links, "维基")
+    assert filtered.len() == 1 && links[filtered[0]].keyword == "wiki"
+
+    let ctx = RootQueryContext { now_s: 1795608000, tz_offset_s: 0, limit: 12 }
+    let ov = OverrideStore.new()
+    let rows = build_root_rows(CatalogIndex.demo(), SearchIndex.from_entries([]), builtin_commands(), builtin_emojis(), links, [], [], [], UsageStore.new(), ov, "谷歌", SearchScope.Root, ctx)
+    assert rows.len() > 0 && rows[0].kind is DisplayRowKind.Quicklink && rows[0].uri_key == "ql:g"
+    let direct = build_root_rows(CatalogIndex.demo(), SearchIndex.from_entries([]), builtin_commands(), builtin_emojis(), links, [], [], [], UsageStore.new(), ov, "谷歌 天气", SearchScope.Root, ctx)
+    assert direct.len() > 0 && direct[0].kind is DisplayRowKind.Quicklink
+    assert direct[0].url == "https://www.google.com/search?q=%E5%A4%A9%E6%B0%94"
+}
+
+test "Chinese emoji queries rank matching emoji and Chinese Weather cities suggest built-ins" {
+    let cat = builtin_emojis()
+    let fire_hits = search_emojis(cat, "火", UsageStore.new(), 1000, 10)
+    assert fire_hits.len() > 0 && cat[fire_hits[0].emoji_idx].glyph == "🔥"
+    let cat_hits = search_emojis(cat, "猫", UsageStore.new(), 1000, 10)
+    let cat_glyph = if cat_hits.len() > 0 { cat[cat_hits[0].emoji_idx].glyph.clone() } else { "" }
+    assert cat_glyph == "🐈" || cat_glyph == "🐱"
+
+    let bj = weather_local_suggestions("北京")
+    assert bj.len() >= 1 && bj[0].name == "Beijing"
+    let tokyo = weather_demo_suggestions("东京")
+    assert tokyo.len() >= 1 && tokyo[0].name == "Tokyo"
+
+    let gifs = gif_demo_library("gif-basic")
+    let gif_hits = gif_library_filter(gifs, "猫")
+    assert gif_hits.len() >= 1 && std.text.contains(gifs[gif_hits[0]].name, "cat")
+    assert l10n_ui_text(UiLang.ZhCN, "Smileys") == "表情"
+    assert l10n_ui_text(UiLang.ZhCN, "Unicode Symbols") == "Unicode 符号"
+}
+
+test "localized app alternate names and pinyin match app search" {
+    let raw = "/Applications/WeChat.app\t/Applications/WeChat.app\t/Applications\tcom.tencent.xinWeChat\t微信\tWeChat|weixin|wx\t\t3\t1\t0\t1795600000\n"
+    let cat = CatalogIndex.parse_tsv(raw, "/Users/demo")
+    assert cat.apps.len() == 1
+    let ctx = RootQueryContext { now_s: 1795608000, tz_offset_s: 0, limit: 12 }
+    for q in ["微信", "weixin", "wx", "WeChat"] {
+        let rows = build_root_rows(cat, SearchIndex.from_entries([]), [], [], [], [], [], [], UsageStore.new(), OverrideStore.new(), q, SearchScope.Root, ctx)
+        let found = for r in rows {
+            if r.uri_key == "app:/Applications/WeChat.app" { break true }
+        } else { false }
+        assert found
+    }
+}
+
+test "localized commands and panes keep strong English title search for short prefixes" {
+    let cmds = builtin_commands()
+    l10n_localize_commands(mut cmds, UiLang.ZhCN)
+    l10n_localize_commands(mut cmds, UiLang.ZhCN)
+    let ov = OverrideStore { ui_lang: UiLang.ZhCN, ..OverrideStore.new() }
+    let ctx = RootQueryContext { now_s: 1795608000, tz_offset_s: 0, limit: 20 }
+    let panes = settings_panes_for(Platform.MacOS)
+    l10n_localize_panes(mut panes, UiLang.ZhCN)
+    l10n_localize_panes(mut panes, UiLang.ZhCN)
+    ctx.panes = panes
+    let rows = build_root_rows(CatalogIndex.demo(), SearchIndex.from_entries([]), cmds, builtin_emojis(), [], [], [], [], UsageStore.new(), ov, "max", SearchScope.Root, ctx)
+    let got_max = for r in rows {
+        if r.uri_key == "cmd:window_maximize_width" && r.title == "横向最大化" { break true }
+    } else { false }
+    assert got_max
+    let pane_rows = build_root_rows(CatalogIndex.demo(), SearchIndex.from_entries([]), cmds, builtin_emojis(), [], [], [], [], UsageStore.new(), ov, "bat", SearchScope.Root, ctx)
+    let got_bat = for r in pane_rows {
+        if r.uri_key == "pane:battery" { break true }
+    } else { false }
+    assert got_bat
+}

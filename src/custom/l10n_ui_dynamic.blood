@@ -207,6 +207,19 @@ priv fn l10n_ui_dynamic(raw: str) -> Option<str> {
     if l10n_strip_prefix(raw, "Reloaded ") is .Some(rest) {
         if l10n_strip_suffix(rest, " apps") is .Some(n) { return .Some("已重新加载 $n 个应用") }
     }
+    if l10n_strip_prefix(raw, "Ask AI \"") is .Some(rest) {
+        if l10n_strip_suffix(rest, "\"") is .Some(q) { return .Some("询问 AI “$q”") }
+    }
+    if l10n_strip_prefix(raw, "Search ") is .Some(rest) {
+        if find_sub_from(rest, " for \"", 0) is .Some(sep) {
+            let who = rest[0..sep]
+            let tail = rest[sep + 6..rest.len()]
+            if l10n_strip_suffix(tail, "\"") is .Some(q) {
+                if who == "Files" { return .Some("在文件中搜索 “$q”") }
+                return .Some("在 $who 中搜索 “$q”")
+            }
+        }
+    }
     if l10n_strip_prefix(raw, "Define ") is .Some(word) {
         return .Some("查询释义 $word")
     }

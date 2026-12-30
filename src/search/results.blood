@@ -459,7 +459,8 @@ priv fn build_root_rows_borrowed(
             let c = cmds[i]
             if OverrideStore.is_hidden(overrides, c.slug) { continue }
             let alias_tier = OverrideStore.alias_match_tier(overrides, c.slug, q_low)
-            let mr = res_score_titled_keywords(c.title, c.title_lower, c.ws_mask, c.kws_lower, c.kws_ws, terms)
+            let base_mr = res_score_titled_keywords(c.title, c.title_lower, c.ws_mask, c.kws_lower, c.kws_ws, terms)
+            let mr = custom_english_title_match(c.search_en_lower, c.search_en_ws_mask, terms, base_mr)
             if alias_tier > 0 || mr.lexical_cb >= min_lex {
                 // "calendar" names the agenda itself. Rank it as a keyword trigger before
                 // top-k pruning, below exact user aliases; other keyword hits stay descriptive.
@@ -487,7 +488,7 @@ priv fn build_root_rows_borrowed(
                     tot = tot + m.lexical_cb
                     hl = hl | m.hl_mask64
                 }
-                let raw_mr = if ok { res_promote_exact_title(ql.name, ql.name_lower, ws, terms, MatchReceipt { class: MatchClass.Prefix, lexical_cb: tot, hl_mask64: hl }) } else { MatchReceipt {} }
+                let raw_mr = if ok { res_promote_exact_title(ql.name, ql.name_lower, ws, terms, MatchReceipt { class: MatchClass.Prefix, lexical_cb: tot, hl_mask64: hl }) } else { custom_quicklink_alias_match(ql, terms) }
                 if raw_mr.lexical_cb >= min_lex { raw_mr } else { MatchReceipt {} }
             }
             let has_aliases = overrides.aliases.len() > 0

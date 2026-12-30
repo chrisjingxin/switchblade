@@ -146,6 +146,9 @@ pub struct SystemCmd {
     /// A per-device `Connect <Name>` / `Disconnect <Name>` toggle target; None for built-in commands.
     pub bt_target: Option<BluetoothCmdTarget> = Option<BluetoothCmdTarget>.None
     pub support: PlatformSupport = PlatformSupport.All
+    /// Original English title kept when Chinese localization replaces `title`.
+    pub search_en_lower: str = ""
+    pub search_en_ws_mask: u64 = 0
     pub slug: str
     pub title: str
     pub title_lower: str

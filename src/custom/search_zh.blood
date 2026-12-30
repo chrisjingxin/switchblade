@@ -1,0 +1,332 @@
+/// Chinese search adaptations kept outside upstream core: Chinese keyword aliases for built-in
+/// quicklinks, Chinese-to-English term expansion for emoji search, and Chinese city matching.
+namespace switchblade
+
+@budget(max_heap_allocs: 0)
+priv fn custom_has_non_ascii(s: str) -> bool {
+    for i: u64 in 0..s.len() {
+        if s.byte(i) >= 0x80 { return true }
+    }
+    false
+}
+
+/// Map one Chinese search term to an English emoji keyword. Single word so one Chinese token stays
+/// one match term instead of becoming an accidental multi-term requirement.
+priv fn custom_zh_term_en(term: str) -> Option<str> {
+    match term {
+        "笑" | "笑脸" | "微笑" | "大笑" => .Some("smile")
+        "开心" | "高兴" | "快乐" | "愉快" | "幸福" => .Some("happy")
+        "笑哭" | "破涕为笑" => .Some("laugh")
+        "露齿" | "嘿嘿" => .Some("grin")
+        "眨眼" | "眨眼脸" => .Some("wink")
+        "酷" | "墨镜" | "得意" => .Some("sunglasses")
+        "哭" | "流泪" | "大哭" | "哭泣" | "泪" => .Some("cry")
+        "难过" | "伤心" | "悲伤" | "沮丧" => .Some("sad")
+        "生气" | "愤怒" | "发火" | "怒" => .Some("angry")
+        "惊讶" | "震惊" | "吃惊" | "意外" => .Some("surprised")
+        "害怕" | "恐惧" | "惊恐" | "吓" => .Some("fear")
+        "思考" | "想" | "沉思" => .Some("thinking")
+        "困惑" | "疑惑" | "不解" | "晕" => .Some("confused")
+        "困" | "睡觉" | "睡" | "疲惫" | "累" => .Some("sleep")
+        "生病" | "病" | "恶心" | "不舒服" => .Some("sick")
+        "脸红" | "害羞" | "羞涩" => .Some("blush")
+        "亲吻" | "亲" | "吻" => .Some("kiss")
+        "吐舌" | "舌头" => .Some("tongue")
+        "嘘" | "安静" => .Some("shush")
+        "捂脸" | "捂脸笑" => .Some("facepalm")
+        "耸肩" | "无奈" => .Some("shrug")
+        "翻白眼" | "白眼" => .Some("eye")
+        "恶魔" | "坏笑" | "调皮" => .Some("smiling")
+        "天使" | "光环" => .Some("halo")
+        "机器人" | "机器人脸" => .Some("robot")
+        "外星人" | "外星" => .Some("alien")
+        "鬼" | "幽灵" => .Some("ghost")
+        "骷髅" | "骷髅头" => .Some("skull")
+        "小丑" => .Some("clown")
+        "屎" | "便便" => .Some("poop")
+        "拥抱" | "抱抱" => .Some("hug")
+        "点赞" | "赞" | "大拇指" | "好的" | "同意" => .Some("thumbs")
+        "点踩" | "踩" | "不同意" => .Some("thumbs")
+        "拍手" | "鼓掌" | "掌声" => .Some("clap")
+        "祈祷" | "拜托" | "谢谢" | "合掌" => .Some("pray")
+        "握手" | "合作" => .Some("handshake")
+        "加油" | "肌肉" | "强壮" => .Some("muscle")
+        "眼睛" | "看" | "注视" => .Some("eyes")
+        "脑子" | "大脑" | "聪明" => .Some("brain")
+        "手" | "手势" => .Some("hand")
+        "挥手" => .Some("wave")
+        "举手" => .Some("raised")
+        "胜利" | "耶" | "剪刀手" => .Some("victory")
+        "拳头" => .Some("fist")
+        "心" | "爱心" | "红心" | "爱" | "喜欢" | "恋爱" => .Some("heart")
+        "碎心" | "心碎" | "失恋" => .Some("broken")
+        "星星" | "星" => .Some("star")
+        "闪亮" | "闪光" => .Some("sparkles")
+        "火" | "火焰" | "燃烧" => .Some("fire")
+        "太阳" | "晴" | "晴天" => .Some("sun")
+        "月亮" | "月" | "夜晚" | "夜" => .Some("moon")
+        "彩虹" => .Some("rainbow")
+        "花" | "玫瑰" | "花束" => .Some("flower")
+        "树" | "森林" => .Some("tree")
+        "雨" | "下雨" => .Some("rain")
+        "雨伞" => .Some("umbrella")
+        "雪" | "下雪" | "冷" | "冬天" => .Some("snow")
+        "云" | "多云" => .Some("cloud")
+        "闪电" | "雷" => .Some("zap")
+        "地球" | "世界" => .Some("earth")
+        "海洋" | "海" | "波浪" => .Some("wave")
+        "山" => .Some("mountain")
+        "猫" | "猫咪" | "小猫" => .Some("cat")
+        "狗" | "狗狗" | "小狗" | "宠物狗" => .Some("dog")
+        "熊" | "小熊" => .Some("bear")
+        "熊猫" => .Some("panda")
+        "兔子" | "兔" => .Some("rabbit")
+        "猪" | "小猪" => .Some("pig")
+        "牛" | "小牛" => .Some("cow")
+        "鸡" | "小鸡" => .Some("chicken")
+        "鸟" | "小鸟" => .Some("bird")
+        "鱼" | "小鱼" => .Some("fish")
+        "鲸鱼" | "鲸" => .Some("whale")
+        "海豚" => .Some("dolphin")
+        "章鱼" => .Some("octopus")
+        "螃蟹" => .Some("crab")
+        "蝴蝶" => .Some("butterfly")
+        "蜜蜂" => .Some("bee")
+        "蚂蚁" => .Some("ant")
+        "蜘蛛" => .Some("spider")
+        "虫子" | "虫" => .Some("bug")
+        "独角兽" => .Some("unicorn")
+        "龙" | "龙年" => .Some("dragon")
+        "蛇" => .Some("snake")
+        "马" | "小马" => .Some("horse")
+        "猴" | "猴子" => .Some("monkey")
+        "狮子" | "狮" => .Some("lion")
+        "老虎" | "虎" => .Some("tiger")
+        "老鼠" | "鼠" => .Some("mouse")
+        "大象" | "象" => .Some("elephant")
+        "长颈鹿" => .Some("giraffe")
+        "企鹅" => .Some("penguin")
+        "考拉" => .Some("koala")
+        "狐狸" => .Some("fox")
+        "狼" => .Some("wolf")
+        "青蛙" => .Some("frog")
+        "乌龟" | "龟" => .Some("turtle")
+        "鲨鱼" => .Some("shark")
+        "恐龙" => .Some("dinosaur")
+        "吃" | "食物" | "美食" | "好吃" => .Some("food")
+        "水果" => .Some("fruit")
+        "苹果" => .Some("apple")
+        "香蕉" => .Some("banana")
+        "西瓜" => .Some("watermelon")
+        "草莓" => .Some("strawberry")
+        "葡萄" => .Some("grapes")
+        "橘子" | "橙子" => .Some("orange")
+        "柠檬" => .Some("lemon")
+        "桃子" => .Some("peach")
+        "樱桃" => .Some("cherry")
+        "菠萝" => .Some("pineapple")
+        "椰子" => .Some("coconut")
+        "披萨" | "比萨" => .Some("pizza")
+        "汉堡" => .Some("hamburger")
+        "薯条" => .Some("fries")
+        "寿司" => .Some("sushi")
+        "面条" | "拉面" => .Some("ramen")
+        "米饭" | "饭" => .Some("rice")
+        "面包" => .Some("bread")
+        "蛋糕" | "生日蛋糕" => .Some("cake")
+        "冰淇淋" | "雪糕" => .Some("cream")
+        "咖啡" => .Some("coffee")
+        "茶" => .Some("tea")
+        "啤酒" | "酒" | "干杯" => .Some("beer")
+        "红酒" | "葡萄酒" => .Some("wine")
+        "水" | "水滴" => .Some("droplet")
+        "牛奶" => .Some("milk")
+        "鸡蛋" | "蛋" => .Some("egg")
+        "糖果" | "糖" => .Some("candy")
+        "巧克力" => .Some("chocolate")
+        "爆米花" => .Some("popcorn")
+        "蜂蜜" => .Some("honey")
+        "辣椒" | "辣" => .Some("hot")
+        "牛油果" | "鳄梨" => .Some("avocado")
+        "车" | "汽车" | "开车" => .Some("car")
+        "飞机" | "航班" => .Some("airplane")
+        "火车" | "地铁" => .Some("train")
+        "自行车" | "单车" => .Some("bike")
+        "轮船" | "船" => .Some("ship")
+        "火箭" | "发射" => .Some("rocket")
+        "房子" | "家" => .Some("house")
+        "楼" | "建筑" => .Some("building")
+        "书" | "阅读" | "看书" => .Some("book")
+        "笔" | "铅笔" => .Some("pencil")
+        "电脑" | "笔记本" | "编程" => .Some("computer")
+        "手机" | "电话" => .Some("phone")
+        "相机" | "拍照" => .Some("camera")
+        "时钟" | "时间" | "钟表" => .Some("clock")
+        "钱" | "金钱" | "财富" => .Some("money")
+        "红包" | "礼物" => .Some("gift")
+        "钥匙" => .Some("key")
+        "锁" | "锁定" => .Some("lock")
+        "铃铛" | "提示" => .Some("bell")
+        "灯泡" | "想法" => .Some("bulb")
+        "宝箱" => .Some("treasure")
+        "奖杯" | "冠军" => .Some("trophy")
+        "奖牌" | "金牌" => .Some("medal")
+        "气球" => .Some("balloon")
+        "派对" | "聚会" => .Some("party")
+        "庆祝" => .Some("celebrate")
+        "音乐" | "歌" | "歌曲" => .Some("music")
+        "吉他" => .Some("guitar")
+        "游戏" | "手柄" => .Some("video")
+        "足球" => .Some("soccer")
+        "篮球" => .Some("basketball")
+        "网球" => .Some("tennis")
+        "跑步" | "跑" => .Some("run")
+        "走路" | "走" => .Some("walk")
+        "游泳" | "游" => .Some("swim")
+        "警告" | "注意" => .Some("warning")
+        "正确" | "对" | "完成" | "勾" => .Some("check")
+        "错误" | "错" | "叉" => .Some("cross")
+        "问号" | "问题" | "疑问" => .Some("question")
+        "感叹号" | "重要" => .Some("exclamation")
+        "禁止" | "不行" => .Some("prohibited")
+        "红" => .Some("red")
+        "蓝" => .Some("blue")
+        "绿" => .Some("green")
+        "黄" => .Some("yellow")
+        "黑" => .Some("black")
+        "白" => .Some("white")
+        _ => custom_zh_term_contains(term)
+    }
+}
+
+/// Fallback for compound Chinese phrases containing a known single-character keyword.
+priv fn custom_zh_term_contains(term: str) -> Option<str> {
+    if std.text.contains(term, "笑") { return .Some("smile") }
+    if std.text.contains(term, "哭") { return .Some("cry") }
+    if std.text.contains(term, "心") { return .Some("heart") }
+    if std.text.contains(term, "爱") { return .Some("love") }
+    if std.text.contains(term, "火") { return .Some("fire") }
+    if std.text.contains(term, "星") { return .Some("star") }
+    if std.text.contains(term, "花") { return .Some("flower") }
+    if std.text.contains(term, "猫") { return .Some("cat") }
+    if std.text.contains(term, "狗") { return .Some("dog") }
+    if std.text.contains(term, "吃") { return .Some("food") }
+    if std.text.contains(term, "睡") { return .Some("sleep") }
+    if std.text.contains(term, "钱") { return .Some("money") }
+    if std.text.contains(term, "车") { return .Some("car") }
+    if std.text.contains(term, "书") { return .Some("book") }
+    if std.text.contains(term, "太阳") { return .Some("sun") }
+    if std.text.contains(term, "月") { return .Some("moon") }
+    if std.text.contains(term, "雨") { return .Some("rain") }
+    if std.text.contains(term, "雪") { return .Some("snow") }
+    if std.text.contains(term, "音乐") { return .Some("music") }
+    if std.text.contains(term, "电脑") { return .Some("computer") }
+    .None
+}
+
+/// Rewrite Chinese query terms to English emoji keywords, keeping ASCII terms unchanged.
+pub fn custom_zh_query_translate(query: str) -> Option<str> {
+    if !custom_has_non_ascii(query) { return .None }
+    let terms = std.text.split_whitespace(query)
+    if terms.len() == 0 { return .None }
+    let changed = false
+    let out: str = ""
+    for t in terms {
+        let en = custom_zh_term_en(t) ?? t.clone()
+        if en != t { changed = true }
+        if out.len() > 0 { out.push(" ") }
+        out.push(en)
+    }
+    if changed { .Some(out) } else { .None }
+}
+
+/// Chinese and pinyin search aliases for the 10 built-in quicklinks.
+pub fn custom_quicklink_zh_aliases(ql: Quicklink) -> str {
+    match ql.keyword_lower {
+        "g" => "谷歌 谷哥 guge"
+        "gh" => "代码仓库 开源仓库 仓库 github"
+        "yt" => "油管 视频网站 youtube"
+        "map" => "地图 导航 ditu"
+        "wiki" => "维基 维基百科 百科 wikibaike"
+        "mdn" => "前端 前端文档 mdn"
+        "npm" => "包管理 依赖包 npm"
+        "rs" => "rust文档 rust文档查询 docsrs"
+        "so" => "栈溢出 编程问答 stackoverflow"
+        "x" => "推特 推文 社交 tuite"
+        _ => ""
+    }
+}
+
+/// Index of the built-in quicklink whose Chinese alias exactly equals `token`, if any.
+pub fn custom_quicklink_alias_idx(links: Vec<Quicklink>, token: str) -> Option<u64> {
+    let low = std.text.lower(std.text.trim(token))
+    if low.len() == 0 { return .None }
+    for i: u64 in 0..links.len() {
+        let aliases = custom_quicklink_zh_aliases(links[i])
+        if aliases.len() == 0 { continue }
+        for a in std.text.split(aliases, " ") {
+            if a == low { return .Some(i) }
+        }
+    }
+    .None
+}
+
+/// Root lexical receipt for a Chinese/pinyin quicklink alias query.
+pub fn custom_quicklink_alias_match(ql: Quicklink, terms: Vec<str>) -> MatchReceipt {
+    let aliases = custom_quicklink_zh_aliases(ql)
+    if aliases.len() == 0 { return MatchReceipt {} }
+    let low = std.text.lower(aliases)
+    let ws = compute_word_starts(aliases)
+    let tot: i64 = 0
+    let cls = MatchClass.None
+    let ok = for t in terms {
+        let mr = match_sw_full(aliases, low, ws, t, false)
+        if mr.lexical_cb <= 0 { break false }
+        tot = tot + mr.lexical_cb
+        cls = mr.class
+    } else { true }
+    if ok { MatchReceipt { class: cls, lexical_cb: tot, hl_mask64: 0 } } else { MatchReceipt {} }
+}
+
+/// Match the preserved English title as a first-class alias and keep the stronger receipt.
+pub fn custom_english_title_match(
+    en_lower: str,
+    en_ws_mask: u64,
+    terms: Vec<str>,
+    base: MatchReceipt,
+) -> MatchReceipt {
+    if en_lower.len() == 0 { return base }
+    let tot: i64 = 0
+    let hl: u64 = 0
+    let cls = MatchClass.None
+    let ok = for t in terms {
+        let m = match_sw_full(en_lower, en_lower, en_ws_mask, t, false)
+        if m.lexical_cb <= 0 { break false }
+        tot = tot + m.lexical_cb
+        hl = hl | m.hl_mask64
+        cls = m.class
+    } else { true }
+    if !ok { return base }
+    let en = MatchReceipt { class: cls, lexical_cb: tot, hl_mask64: hl }
+    if en.lexical_cb > base.lexical_cb { en } else { base }
+}
+
+/// Quicklinks view substring filter hit on Chinese/pinyin aliases.
+pub fn custom_quicklink_filter_hit(ql: Quicklink, q_lower: str) -> bool {
+    if q_lower.len() == 0 { return false }
+    let aliases = custom_quicklink_zh_aliases(ql)
+    aliases.len() > 0 && std.text.contains(std.text.lower(aliases), q_lower)
+}
+
+/// Rank a Weather place against a Chinese city query (0 exact, 1 prefix, 3 substring, 5 no match).
+pub fn custom_weather_zh_rank(name: str, query: str) -> u64 {
+    let q = std.text.lower(std.text.trim(query))
+    if q.len() == 0 || !custom_has_non_ascii(q) { return 5 }
+    let zh = l10n_weather_city(UiLang.ZhCN, name)
+    if zh == name { return 5 }
+    let zhl = std.text.lower(zh)
+    if zhl == q { 0 }
+    else if zhl.starts_with(q) { 1 }
+    else if std.text.contains(zhl, q) { 3 }
+    else { 5 }
+}

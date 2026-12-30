@@ -166,7 +166,7 @@ priv fn match_quicklink_prefix(links: Vec<Quicklink>, raw_query: str) -> Option<
         .Some(sep) => {
             let arg = std.text.trim(q[sep..q.len()])
             if sep == 0 || arg.len() == 0 { return .None }
-            let idx = quicklink_find_idx(links, std.text.lower(q[0..sep])) ?? return .None
+            let idx = quicklink_find_idx(links, std.text.lower(q[0..sep])) ?? custom_quicklink_alias_idx(links, q[0..sep]) ?? return .None
             if !quicklink_takes_query(links[idx]) { return .None }
             .Some(quicklink_match_query(links[idx], arg, false))
         }
@@ -182,7 +182,7 @@ priv fn match_quicklink_keyword(links: Vec<Quicklink>, raw_query: str) -> Option
     if std.text.find_byte_from(q, 0, |b: u8| -> bool { b == ' ' || b == '\t' }) is .Some {
         return .None
     }
-    let idx = quicklink_find_idx(links, std.text.lower(q)) ?? return .None
+    let idx = quicklink_find_idx(links, std.text.lower(q)) ?? custom_quicklink_alias_idx(links, q) ?? return .None
     if quicklink_takes_query(links[idx]) || quicklink_has_args(links[idx]) { .Some(links[idx].clone()) } else { .None }
 }
 
@@ -518,6 +518,7 @@ priv fn quicklinks_filter(links: Vec<Quicklink>, query: str) -> Vec<u64> {
         } else if std.text.contains(link.keyword_lower, q)
             || std.text.contains(link.name_lower, q)
             || std.text.contains(std.text.lower(link.url), q)
+            || custom_quicklink_filter_hit(link, q)
         {
             rest.push(i)
         }

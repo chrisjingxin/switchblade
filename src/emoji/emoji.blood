@@ -663,8 +663,10 @@ priv fn search_emojis(
     limit: u64,
 ) -> Vec<EmojiHit> {
     if limit == 0 || catalog.len() == 0 { return Vec.new() }
-    let trimmed = std.text.trim(query)
-    if trimmed.len() == 0 { return emoji_rank_empty(catalog, usage, now_s, limit) }
+    let trimmed_raw = std.text.trim(query)
+    if trimmed_raw.len() == 0 { return emoji_rank_empty(catalog, usage, now_s, limit) }
+    let zh_query = custom_zh_query_translate(trimmed_raw)
+    let trimmed: str = if zh_query is .Some(q) { q } else { trimmed_raw.clone() }
     let raw_lower: str = if emoji_has_upper_ascii(trimmed) { std.text.lower(trimmed) } else { trimmed }
     let (lo, hi) = emoji_shortcode_range(raw_lower)
     let clean = raw_lower[lo..hi]

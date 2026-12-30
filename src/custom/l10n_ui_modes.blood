@@ -160,6 +160,16 @@ priv fn l10n_ui_modes(raw: str) -> Option<str> {
         "Copy Emoji" => .Some("复制表情")
         "Copy Emoji Name" => .Some("复制表情名称")
         "Paste Emoji" => .Some("粘贴表情")
+        "Smileys" => .Some("表情")
+        "Gestures" => .Some("手势")
+        "Hearts" => .Some("爱心")
+        "Nature" => .Some("自然")
+        "Food" => .Some("食物")
+        "Travel" => .Some("出行")
+        "Objects" => .Some("物品")
+        "Symbols" => .Some("符号")
+        "Unicode Symbols" => .Some("Unicode 符号")
+        "Combo" => .Some("组合")
 
         // GIF
         "Search GIFs or paste a link…" => .Some("搜索 GIF 或粘贴链接…")

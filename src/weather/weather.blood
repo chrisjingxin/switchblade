@@ -671,9 +671,10 @@ priv fn weather_demo_suggestions(query: str) -> Vec<WxPlace> {
     let rest: Vec<WxPlace> = []
     for p in all {
         let nm = std.text.lower(p.name)
-        if nm.starts_with(q) || std.text.lower(p.label()).starts_with(q) {
+        let zh_rank = custom_weather_zh_rank(p.name, q)
+        if nm.starts_with(q) || std.text.lower(p.label()).starts_with(q) || zh_rank <= 1 {
             if out.len() < WX_SUGGEST_COUNT { out.push(p.clone()) }
-        } else if std.text.contains(nm, q) {
+        } else if std.text.contains(nm, q) || zh_rank == 3 {
             mid.push(p.clone())
         } else if std.text.lower(p.admin1).starts_with(q)
             || std.text.lower(p.country).starts_with(q)

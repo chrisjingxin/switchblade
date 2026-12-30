@@ -267,6 +267,13 @@ priv fn gif_merge_folder(mut out: Vec<GifItem>, base: str, prefix: str, names: V
 /// Indices of the items matching every word of `query`, best first: name starts with the first
 /// word, then name contains it, then tags or file name only. An empty query keeps library order.
 priv fn gif_library_filter(items: Vec<GifItem>, query: str) -> Vec<u64> {
+    let hits = gif_library_filter_terms(items, query)
+    if hits.len() > 0 { return hits }
+    if custom_zh_query_translate(query) is .Some(en) { return gif_library_filter_terms(items, en) }
+    hits
+}
+
+priv fn gif_library_filter_terms(items: Vec<GifItem>, query: str) -> Vec<u64> {
     let words = std.text.split_whitespace(std.text.lower(query))
     let out: Vec<u64> = []
     if words.len() == 0 {

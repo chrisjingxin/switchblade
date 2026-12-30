@@ -5,6 +5,33 @@ static void test_catalog_count_changed(void *ctx, const uint8_t *path, uint32_t 
 }
 
 // Exercise the production scanner without enumerating installed or running applications.
+static void test_localized_app_search_aliases(NSString *tmp_root) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *apps = [tmp_root stringByAppendingPathComponent:@"LocalizedApps"];
+    NSString *core = [tmp_root stringByAppendingPathComponent:@"LocalizedCore"];
+    NSString *resources = [tmp_root stringByAppendingPathComponent:@"WeChat.app/Contents/Resources"];
+    NSString *lproj = [resources stringByAppendingPathComponent:@"zh-Hans.lproj"];
+    NSString *cache = [tmp_root stringByAppendingPathComponent:@"localized-catalog.tsv"];
+    const char *path = cache.fileSystemRepresentation;
+    uint8_t buf[8192];
+
+    SEC_CHECK([fm createDirectoryAtPath:apps withIntermediateDirectories:YES attributes:nil error:nil]);
+    SEC_CHECK([fm createDirectoryAtPath:core withIntermediateDirectories:YES attributes:nil error:nil]);
+    SEC_CHECK([fm createDirectoryAtPath:lproj withIntermediateDirectories:YES attributes:nil error:nil]);
+    NSString *app = [tmp_root stringByAppendingPathComponent:@"WeChat.app"];
+    NSDictionary *info = @{@"CFBundleIdentifier": @"com.tencent.xinWeChat", @"CFBundleDisplayName": @"WeChat", @"CFBundleName": @"WeChat"};
+    SEC_CHECK([info writeToFile:[app stringByAppendingPathComponent:@"Contents/Info.plist"] atomically:YES]);
+    NSDictionary *strings = @{@"CFBundleDisplayName": @"微信", @"CFBundleName": @"微信"};
+    SEC_CHECK([strings writeToFile:[lproj stringByAppendingPathComponent:@"InfoPlist.strings"] atomically:YES]);
+    SEC_CHECK([fm createSymbolicLinkAtPath:[apps stringByAppendingPathComponent:@"WeChat.app"]
+                       withDestinationPath:app error:nil]);
+
+    uint64_t n = scan_app_roots(core, @[@[apps, @3]], nil, NO, (const uint8_t *)path, strlen(path), 0,
+                                buf, sizeof(buf), NULL, NULL);
+    NSString *rows = [[NSString alloc] initWithBytes:buf length:n encoding:NSUTF8StringEncoding];
+    SEC_CHECK([rows containsString:@"\tcom.tencent.xinWeChat\t微信\tWeChat|weixin|wx\t"]);
+}
+
 static void test_finder_catalog(NSString *tmp_root) {
     NSFileManager *fm = NSFileManager.defaultManager;
     NSString *core = [tmp_root stringByAppendingPathComponent:@"CoreServices"];

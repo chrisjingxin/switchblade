@@ -171,6 +171,8 @@ pub fn l10n_localize_commands(mut cmds: Vec<SystemCmd>, lang: UiLang) {
                 kws_lower: kws,
                 kws_ws: ws,
                 symbol: c.symbol.clone(),
+                search_en_lower: if c.search_en_lower.len() > 0 { c.search_en_lower.clone() } else { c.title_lower.clone() },
+                search_en_ws_mask: if c.search_en_lower.len() > 0 { c.search_en_ws_mask } else { c.ws_mask },
             }
         }
     }

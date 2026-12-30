@@ -2,7 +2,7 @@
 // - Local timezone UTC offset (localtime_r), atomic 0600 private file write, unlink
 // - libproc fast process + listening TCP port snapshot (<2ms, zero shell forks) with delta % CPU
 // - Safe SIGTERM / SIGKILL process signaling
-// - App catalog discovery (Finder, 5 roots, Cryptex .app symlinks, catalog.tsv v2 cache) & running-apps snapshot
+// - App catalog discovery (Finder, 5 roots, Cryptex .app symlinks, catalog.tsv v4 cache) & running-apps snapshot
 #if !__has_feature(objc_arc)
 #error "libs/switchblade_host/mac requires -fobjc-arc"
 #endif
@@ -24,6 +24,7 @@
 #include <unistd.h>
 #include "switchblade_internal.h"
 #include "switchblade_mac_util.h"
+#include "custom_app_names_mac.h"
 
 int64_t switchblade_mac_tz_offset_s(void) {
     time_t now = time(NULL);
@@ -500,6 +501,7 @@ static void collect_app_bundles(
         snprintf(fpHex, sizeof(fpHex), "%016llx", (unsigned long long)app_bundle_fingerprint(&st, &pst, hasPlist, &rst, hasRes));
         NSString *fp = [NSString stringWithUTF8String:fpHex];
         NSString *stem = [nm substringToIndex:nm.length - 4];
+        NSString *displayTitle = stem;
 
         NSString *bid = @"";
         NSString *altsStr = @"";
@@ -509,6 +511,7 @@ static void collect_app_bundles(
         NSArray<NSString *> *cached = cacheMap[canon];
         if (!ignoreCache && cached && cached.count >= 7 && [cached[1] isEqualToString:fp]) {
             bid = cached[2];
+            displayTitle = cached[3].length > 0 ? cached[3] : stem;
             altsStr = cached[4];
             kwsStr = cached[5];
             hasIcon = [cached[6] intValue];
@@ -551,6 +554,8 @@ static void collect_app_bundles(
                         NSString *sv = g2_tsv_field_ns((NSString *)altVal, 100);
                         if (sv.length > 0 && ![alts containsObject:sv]) [alts addObject:sv];
                     }
+                    displayTitle = sb_custom_localized_display_name(canon, stem);
+                    sb_custom_append_search_names(alts, info, canon, displayTitle, stem);
                     altsStr = [[alts componentsJoinedByString:@"|"] stringByReplacingOccurrencesOfString:@"\t" withString:@" "];
 
                     NSMutableArray<NSString *> *kws = [NSMutableArray array];
@@ -576,13 +581,13 @@ static void collect_app_bundles(
                          (bid.length > 0 && [runBids containsObject:bid] && ![stem containsString:@"fix-"]);
 
         [newCacheTsv appendFormat:@"C\t%@\t%lld\t%@\t%@\t%@\t%@\t%@\t%d\n",
-            canon, mtime, fp, bid, g2_tsv_field_ns(stem, 120), altsStr, kwsStr, hasIcon];
+            canon, mtime, fp, bid, g2_tsv_field_ns(displayTitle, 120), altsStr, kwsStr, hasIcon];
 
         append_sanitized_ns(outTsv, full);       [outTsv appendString:@"\t"];
         append_sanitized_ns(outTsv, canon);      [outTsv appendString:@"\t"];
         append_sanitized_ns(outTsv, dirPath);    [outTsv appendString:@"\t"];
         append_sanitized_ns(outTsv, bid);        [outTsv appendString:@"\t"];
-        append_sanitized_ns(outTsv, stem);       [outTsv appendString:@"\t"];
+        append_sanitized_ns(outTsv, displayTitle); [outTsv appendString:@"\t"];
         append_sanitized_ns(outTsv, altsStr);    [outTsv appendString:@"\t"];
         append_sanitized_ns(outTsv, kwsStr);     [outTsv appendString:@"\t"];
         [outTsv appendFormat:@"%d\t%d\t%d\t%lld\n", rootPrio, hasIcon, isRunning ? 1 : 0, mtime];
@@ -615,7 +620,7 @@ static uint64_t scan_app_roots(
             cachePathStr = g2_ns_from_utf8(cache_path, cache_len);
             if (cachePathStr) {
                 NSString *rawCache = [NSString stringWithContentsOfFile:cachePathStr encoding:NSUTF8StringEncoding error:nil];
-                if (rawCache.length > 0) {
+                if (rawCache.length > 0 && [rawCache hasPrefix:@"# switchblade-catalog v4\n"]) {
                     for (NSString *line in [rawCache componentsSeparatedByString:@"\n"]) {
                         if (![line hasPrefix:@"C\t"]) continue;
                         NSArray<NSString *> *cols = [line componentsSeparatedByString:@"\t"];
@@ -634,7 +639,7 @@ static uint64_t scan_app_roots(
 
         NSMutableSet<NSString *> *seenCanon = [NSMutableSet set];
         NSMutableString *outTsv = [NSMutableString stringWithCapacity:32768];
-        NSMutableString *newCacheTsv = [NSMutableString stringWithFormat:@"# switchblade-catalog v2\n"];
+        NSMutableString *newCacheTsv = [NSMutableString stringWithFormat:@"# switchblade-catalog v4\n"];
         BOOL cacheDirty = (cacheMap.count == 0) || (ignore_cache != 0);
 
         // Finder lives beside CoreServices/Applications, and its Go destinations (AirDrop,

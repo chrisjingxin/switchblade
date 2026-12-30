@@ -778,6 +778,7 @@ int main(void) {
         test_image_to_png_gates(tmp_root);
         test_uninstall_safety_gates(tmp_root);
         test_finder_catalog(tmp_root);
+        test_localized_app_search_aliases(tmp_root);
         test_contacts_access();
         test_ae_permission_policy();
         SEC_CHECK(switchblade_mac_screenshots_search(0, 1, NULL, 0) == 0);
