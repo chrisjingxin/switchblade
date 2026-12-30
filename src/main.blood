@@ -646,6 +646,7 @@ pub fn app_shutdown(host: HostHandle, mut st: LauncherState, vs: LauncherViewSta
     if st.mode is ViewMode.Scratchpad || st.live.scratchpad.dirty { app_scratchpad_leave(mut st, host) }
     app_plugin_hooks_close_all(mut st, host)
     app_gif_leave(mut st, host)
+    if !st.storage.cleanup.moving { app_storage_stop(mut st, host) }
     app_dev_session_flush(mut st, vs, host)
     app_watch_stop(mut st, host)
     if close_host && st.rt.ctl_started { host_ctl_stop(host) }

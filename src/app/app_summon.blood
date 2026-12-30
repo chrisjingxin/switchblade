@@ -27,8 +27,15 @@ priv fn app_summon(mut st: LauncherState, mut vs: LauncherViewState, host: HostH
     st.panel.pending_show = true
     st.panel.pending_summon_refresh = st.is_live()
     if resume is ViewMode.Root {
+        if st.mode is ViewMode.Storage && st.storage.request != 0 && !st.storage.cleanup.moving {
+            app_storage_detach(mut st)
+            st.mode = ViewMode.Root
+        }
         app_enter_mode(mut st, mut vs, host, ViewMode.Root)
     } else {
+        if resume is ViewMode.Storage && st.storage.request != 0 {
+            app_storage_read(mut st, mut vs, host, now_ns)
+        }
         if resume is ViewMode.MenuItems { app_menu_items_resume(mut st, host, now_epoch_s()) }
         if resume is ViewMode.Windows && st.is_live() && !st.live.windows.cmd_tab_hold {
             app_windows_resume(mut st, host, now_epoch_s())

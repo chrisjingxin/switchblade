@@ -275,11 +275,12 @@ priv fn http_url_encode(s: str) -> str {
     bytes_into_str(out)
 }
 
-/// Open an OpenCode session via its `opencode://session/<sid>` deep link, or on Linux CLI-only
+/// Open an OpenCode session via its `opencode://session/<sid>` deep link, or on Linux/macOS CLI-only
 /// installs via `opencode --session <sid>` in a terminal. Returns false when nothing could launch.
 priv fn oc_open_session(sid: str) -> bool needs { Shell } {
     if !oc_sid_is_valid(sid) { return false }
     if host_is_linux() { return oc_open_session_linux(sid) }
+    if std.os.macos() { return oc_open_session_macos(sid) }
     open_url_opened("opencode://session/$sid")
 }
 

@@ -558,7 +558,13 @@ uint64_t switchblade_mac_open_url(const uint8_t *url, uint64_t url_len) {
                       [scheme isEqualToString:@"blob"] ||
                       [scheme isEqualToString:@"about"];
         if (denied) return 0;
-        return [[NSWorkspace sharedWorkspace] openURL:u] ? 1uLL : 0uLL;
+        NSWorkspace *ws = [NSWorkspace sharedWorkspace];
+        // Return 0 without calling openURL: when no app handles opencode:// so macOS
+        // does not show its "no application set to open the URL" dialog (#1169).
+        if ([scheme isEqualToString:@"opencode"] && ![ws URLForApplicationToOpenURL:u]) {
+            return 0;
+        }
+        return [ws openURL:u] ? 1uLL : 0uLL;
     }
 }
 

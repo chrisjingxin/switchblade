@@ -102,6 +102,8 @@ static void (^g_held_handler)(NSRunningApplication * _Nullable, NSError * _Nulla
 
 static _Atomic int g_url_calls = 0;
 static _Atomic bool g_url_return = true;
+static _Atomic int g_handler_calls = 0;
+static NSURL *g_handler_url = nil;
 static NSString *g_last_url = nil;
 
 @interface NSWorkspace (SwitchbladeOpenTest)
@@ -110,6 +112,7 @@ static NSString *g_last_url = nil;
            configuration:(NSWorkspaceOpenConfiguration *)configuration
        completionHandler:(void (^)(NSRunningApplication * _Nullable, NSError * _Nullable))completionHandler;
 - (BOOL)sb_test_openURL:(NSURL *)url;
+- (NSURL * _Nullable)sb_test_URLForApplicationToOpenURL:(NSURL *)url;
 - (void)sb_test_openApplicationAtURL:(NSURL *)applicationURL
                        configuration:(NSWorkspaceOpenConfiguration *)configuration
                    completionHandler:(void (^)(NSRunningApplication * _Nullable, NSError * _Nullable))completionHandler;
@@ -150,6 +153,12 @@ static NSString *g_last_url = nil;
     return atomic_load(&g_url_return) ? YES : NO;
 }
 
+- (NSURL * _Nullable)sb_test_URLForApplicationToOpenURL:(NSURL *)url {
+    (void)url;
+    atomic_fetch_add(&g_handler_calls, 1);
+    return g_handler_url;
+}
+
 - (void)sb_test_openApplicationAtURL:(NSURL *)applicationURL
                        configuration:(NSWorkspaceOpenConfiguration *)configuration
                    completionHandler:(void (^)(NSRunningApplication * _Nullable, NSError * _Nullable))completionHandler {
@@ -176,6 +185,7 @@ int main(void) {
         swizzle(@selector(openURLs:withApplicationAtURL:configuration:completionHandler:),
                 @selector(sb_test_openURLs:withApplicationAtURL:configuration:completionHandler:));
         swizzle(@selector(openURL:), @selector(sb_test_openURL:));
+        swizzle(@selector(URLForApplicationToOpenURL:), @selector(sb_test_URLForApplicationToOpenURL:));
         swizzle(@selector(openApplicationAtURL:configuration:completionHandler:),
                 @selector(sb_test_openApplicationAtURL:configuration:completionHandler:));
 
@@ -258,6 +268,37 @@ int main(void) {
         atomic_store(&g_url_return, true);
         assert(switchblade_mac_open_url((const uint8_t *)url, 4096u) == 0uLL);
         assert(atomic_load(&g_url_calls) == 2);
+
+        // opencode:// checks URLForApplicationToOpenURL: before calling openURL: (#1169).
+        const char *oc_url = "opencode://session/ses_switchblade_quick_3";
+        const char *oc_mixed = "OpenCode://session/ses_switchblade_quick_3";
+        const char *prefs_url = "x-apple.systempreferences:com.apple.LoginItems-Settings.extension";
+        g_handler_url = nil;
+        atomic_store(&g_handler_calls, 0);
+        atomic_store(&g_url_calls, 0);
+        atomic_store(&g_url_return, true);
+        assert(switchblade_mac_open_url((const uint8_t *)oc_url, strlen(oc_url)) == 0uLL);
+        assert(atomic_load(&g_handler_calls) == 1);
+        assert(atomic_load(&g_url_calls) == 0);
+        assert(switchblade_mac_open_url((const uint8_t *)oc_mixed, strlen(oc_mixed)) == 0uLL);
+        assert(atomic_load(&g_handler_calls) == 2);
+        assert(atomic_load(&g_url_calls) == 0);
+
+        // Other allowed schemes still pass straight through to openURL:.
+        assert(switchblade_mac_open_url((const uint8_t *)prefs_url, strlen(prefs_url)) == 1uLL);
+        assert(atomic_load(&g_handler_calls) == 2);
+        assert(atomic_load(&g_url_calls) == 1);
+
+        // When a handler app is registered, opencode:// calls openURL: and returns its result.
+        g_handler_url = [NSURL fileURLWithPath:app];
+        assert(switchblade_mac_open_url((const uint8_t *)oc_url, strlen(oc_url)) == 1uLL);
+        assert(atomic_load(&g_handler_calls) == 3);
+        assert(atomic_load(&g_url_calls) == 2);
+        assert(strcmp(g_last_url.UTF8String, oc_url) == 0);
+        atomic_store(&g_url_return, false);
+        assert(switchblade_mac_open_url((const uint8_t *)oc_url, strlen(oc_url)) == 0uLL);
+        assert(atomic_load(&g_url_calls) == 3);
+        g_handler_url = nil;
 
         // Restart keeps waiting past 4 s and reports a timeout toast when it gives up (#1020).
         assert(DESKTOP_RESTART_WAIT_MS == 60000u);

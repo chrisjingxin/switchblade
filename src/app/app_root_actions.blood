@@ -199,7 +199,9 @@ priv fn app_exec_root_action(mut st: LauncherState, mut vs: LauncherViewState, h
             }
         }
         RowActionKind.AnalyzeStorage => if rkind is DisplayRowKind.Entry {
-            st.storage.page = StoragePage { path: st.rows[row_idx].copy_text.clone(), title: st.rows[row_idx].title.clone() }
+            let path = st.rows[row_idx].copy_text.clone()
+            let title = st.rows[row_idx].title.clone()
+            app_storage_stage_target(mut st, host, path, title)
             app_enter_mode(mut st, mut vs, host, ViewMode.Storage)
         }
         RowActionKind.RevealInFinder => if rkind is DisplayRowKind.App || rkind is DisplayRowKind.Entry || rkind is DisplayRowKind.RecentProject || rkind is DisplayRowKind.Script || (rkind is DisplayRowKind.Command && st.rows[row_idx].uri_key == DIRECT_PATH_URI_KEY) {
