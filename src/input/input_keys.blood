@@ -69,6 +69,13 @@ priv fn app_handle_tab(mut st: LauncherState, mut vs: LauncherViewState, host: H
                     }
                 }
             }
+            RootTabTarget.Complete => {
+                if !shift && st.rows.len() > 0 && st.rows[0].title.len() > 0 {
+                    let comp = st.rows[0].title.clone()
+                    app_set_query_plain(mut st, comp)
+                    app_refresh_results(mut st, mut vs, host)
+                }
+            }
             RootTabTarget.None => ()
             RootTabTarget.CreateEventEdit => app_calendar_step_field(mut st, host, shift)
             RootTabTarget.CreateEventExit => { let _ = app_pop_root_pill(mut st, mut vs, host) }

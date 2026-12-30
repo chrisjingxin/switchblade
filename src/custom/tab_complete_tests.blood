@@ -1,0 +1,84 @@
+/// Tab accepts Root's top suggestion as a completion before falling back to Ask AI.
+namespace switchblade
+
+priv fn tc_row(kind: DisplayRowKind, title: str) -> DisplayRow {
+    DisplayRow { kind, title: title.clone(), subtitle: "", kind_label: "Command", copy_text: "", uri_key: "test:${title}" }
+}
+
+test "Root Tab completes the top suggestion in English and localized Chinese search" {
+    provide { std.sys.Host } {
+        provide { AppTest } {
+            let host = HostHandle { raw: 0 }
+            let vs = LauncherViewState.new()
+
+            let st = test_launcher(ViewMode.Root, true)
+            st.catalog.cmds = builtin_commands()
+            app_set_query_plain(mut st, "wid")
+            app_refresh_results(mut st, mut vs, host)
+            assert st.rows.len() > 0 && st.rows[0].title == "Widgets"
+            assert app_root_tab_target(st) == RootTabTarget.Complete
+            app_handle_key(mut st, mut vs, host, KEY_TAB, 0, 100)
+            assert st.mode is ViewMode.Root && st.query == "Widgets"
+
+            let zh = test_launcher(ViewMode.Root, true)
+            let cmds = builtin_commands()
+            l10n_localize_commands(mut cmds, UiLang.ZhCN)
+            zh.catalog.cmds = cmds
+            zh.overrides.ui_lang = UiLang.ZhCN
+            app_set_query_plain(mut zh, "widget")
+            app_refresh_results(mut zh, mut vs, host)
+            assert zh.rows.len() > 0 && zh.rows[0].title == "小组件"
+            assert app_root_tab_target(zh) == RootTabTarget.Complete
+            app_handle_key(mut zh, mut vs, host, KEY_TAB, 0, 200)
+            assert zh.mode is ViewMode.Root && zh.query == "小组件"
+        }
+    }
+}
+
+test "Root Tab keeps Ask AI when completion is unavailable, explicit, or disabled" {
+    provide { std.sys.Host } {
+        provide { AppTest } {
+            let host = HostHandle { raw: 0 }
+            let vs = LauncherViewState.new()
+
+            // Explicit ? prefix submits to Ask AI even when a completion exists.
+            let ask = test_launcher(ViewMode.Root, true)
+            ask.catalog.cmds = builtin_commands()
+            app_set_query_plain(mut ask, "? wid")
+            ask.rows = [tc_row(DisplayRowKind.Command, "Widgets")]
+            assert app_root_tab_target(ask) == RootTabTarget.AskSubmit
+            app_handle_key(mut ask, mut vs, host, KEY_TAB, 0, 100)
+            assert ask.mode is ViewMode.Chat
+
+            // A multi-word question does not complete a non-prefix result title.
+            let question = test_launcher(ViewMode.Root, true)
+            app_set_query_plain(mut question, "explain monads")
+            question.rows = [tc_row(DisplayRowKind.Command, "Widgets")]
+            assert app_root_tab_target(question) == RootTabTarget.AskSubmit
+            app_handle_key(mut question, mut vs, host, KEY_TAB, 0, 200)
+            assert question.mode is ViewMode.Chat
+
+            // Fallback rows never replace the query with their own label.
+            let fallback = test_launcher(ViewMode.Root, true)
+            app_set_query_plain(mut fallback, "wid")
+            fallback.rows = [DisplayRow { kind: DisplayRowKind.Command, title: "Search Files for \"wid\"", subtitle: "Files", kind_label: "Files", copy_text: "wid", files_query: "wid" }]
+            assert app_root_tab_target(fallback) == RootTabTarget.AskSubmit
+
+            // Turning inline autocomplete off restores the plain Ask AI Tab behavior.
+            let off = test_launcher(ViewMode.Root, true)
+            off.overrides.labs_inline_ghost = false
+            app_set_query_plain(mut off, "wid")
+            off.rows = [tc_row(DisplayRowKind.Command, "Widgets")]
+            assert app_root_tab_target(off) == RootTabTarget.AskSubmit
+
+            // Shift+Tab does not complete.
+            let shift = test_launcher(ViewMode.Root, true)
+            shift.catalog.cmds = builtin_commands()
+            app_set_query_plain(mut shift, "wid")
+            shift.rows = [tc_row(DisplayRowKind.Command, "Widgets")]
+            assert app_root_tab_target(shift) == RootTabTarget.Complete
+            app_handle_key(mut shift, mut vs, host, KEY_TAB, MOD_SHIFT, 300)
+            assert shift.mode is ViewMode.Root && shift.query == "wid"
+        }
+    }
+}

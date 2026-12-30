@@ -1,0 +1,40 @@
+/// Root Tab autocomplete: when the top result can complete the typed query, Tab
+/// accepts that completion instead of opening Ask AI. Keeps localized commands
+/// completable when the localized title no longer starts with the English query.
+namespace switchblade
+
+priv fn custom_query_is_single_word(q: str) -> bool {
+    let lo: u64 = 0
+    while lo < q.len() && std.text.is_ascii_space(q.byte(lo)) { lo = lo + 1 }
+    let hi = q.len()
+    while hi > lo && std.text.is_ascii_space(q.byte(hi - 1)) { hi = hi - 1 }
+    if lo >= hi { return false }
+    for i: u64 in lo..hi {
+        if std.text.is_ascii_space(q.byte(i)) { return false }
+    }
+    true
+}
+
+priv fn custom_str_eq_ci(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    for i: u64 in 0..a.len() {
+        if std.text.ascii_lower(a.byte(i)) != std.text.ascii_lower(b.byte(i)) { return false }
+    }
+    true
+}
+
+/// True when Tab in Root should accept the top result as a completion of the current query.
+pub fn custom_root_tab_completes(st: LauncherState) -> bool {
+    if !(st.mode is ViewMode.Root) { return false }
+    if !st.overrides.labs_inline_ghost { return false }
+    if st.input.query_sel_all || st.input.query_cursor != st.query.len() { return false }
+    let q = st.query
+    if q.len() == 0 || st.rows.len() == 0 { return false }
+    if q.byte(0) == '?' { return false }
+    let top = st.rows[0]
+    if row_is_answer(top) || top.is_quote_status() || plugin_row_is_fallback(top) { return false }
+    let title = top.title
+    if title.len() == 0 { return false }
+    if inline_ghost_suffix(q, title).len() > 0 { return true }
+    custom_query_is_single_word(q) && !custom_str_eq_ci(q, title)
+}

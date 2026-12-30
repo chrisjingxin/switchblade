@@ -95,6 +95,7 @@ pub enum RootTabTarget {
     DevInspect,
     AskStage,
     AskSubmit,
+    Complete,
     None,
 }
 
@@ -212,7 +213,7 @@ priv fn app_root_tab_target(st: LauncherState) -> RootTabTarget {
     let sel_is_create_event_cmd: bool = has_sel && (st.rows[st.selected].kind is DisplayRowKind.CalendarCreate || st.rows[st.selected].uri_key == "cmd:create_event")
     let sel_is_ans: bool = has_sel && (st.live.strip_sel is .None) && (st.scope is SearchScope.Root) && row_is_answer(st.rows[st.selected])
     let sel_is_inspectable: bool = st.overlay.dev_inspect.open || (sel_is_ans && (dev_inspect_build(st.query, app_dev_inspect_now_s(st)) is .Some))
-    chat_root_tab_target(
+    let target = chat_root_tab_target(
         st.query,
         RootTabOptions {
             in_files_scope,
@@ -236,6 +237,11 @@ priv fn app_root_tab_target(st: LauncherState) -> RootTabTarget {
             sel_is_inspectable,
         },
     )
+    if target is RootTabTarget.AskSubmit && custom_root_tab_completes(st) {
+        RootTabTarget.Complete
+    } else {
+        target
+    }
 }
 
 /// Derive a concise <= 40-char session title from the first turn's user prompt for Cmd+J graduation.
