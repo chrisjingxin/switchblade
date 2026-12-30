@@ -2659,6 +2659,18 @@ static const AtlasEntry *lookup_or_raster_icon(
         CGContextSetShouldAntialias(ctx, true);
         CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
         bool drew_custom = custom_draw_rich_color_icon(str.UTF8String, ctx, (CGFloat)pw, (CGFloat)ph, rgb24);
+        if (!drew_custom && [str hasPrefix:@"sb."]) {
+            if (switchblade_draw_custom_icon(str.UTF8String, ctx, pw, ph)) {
+                CGFloat pr = (CGFloat)((rgb24 >> 16) & 0xffu) / 255.0;
+                CGFloat pg = (CGFloat)((rgb24 >> 8) & 0xffu) / 255.0;
+                CGFloat pb = (CGFloat)(rgb24 & 0xffu) / 255.0;
+                CGContextSetBlendMode(ctx, kCGBlendModeSourceIn);
+                CGContextSetRGBFillColor(ctx, pr, pg, pb, 1.0);
+                CGContextFillRect(ctx, CGRectMake(0.0, 0.0, (CGFloat)pw, (CGFloat)ph));
+                CGContextSetBlendMode(ctx, kCGBlendModeNormal);
+                drew_custom = true;
+            }
+        }
         if (!drew_custom) {
             CGContextRelease(ctx);
             CGColorSpaceRelease(cs);
