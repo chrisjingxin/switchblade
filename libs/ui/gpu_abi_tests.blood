@@ -408,7 +408,11 @@ test "IconRun derives one 48-byte 16-aligned layout for C and Metal, syncs ICON_
         assert abi_h.contains("#define UI_ICON_EMOJI      2u")
         assert abi_h.contains("#define UI_ICON_PREWARM    3u")
         assert abi_h.contains("#define UI_ICON_OVERLAY    0x80u")
-        assert abi_h.contains("#define UI_ICON_MULTICOLOR 0x08u")
+        assert abi_h.contains("#define UI_ICON_MULTICOLOR   0x08u")
+        assert abi_h.contains("#define UI_ICON_HIERARCHICAL 0x10u")
+        assert abi_h.contains("#define UI_ICON_RICH_COLOR   0x20u")
+        assert ui.ICON_HIERARCHICAL == 16u8
+        assert ui.ICON_RICH_COLOR == 32u8
         assert shaders.contains("fragment float4 icon_fs(")
     }
 }

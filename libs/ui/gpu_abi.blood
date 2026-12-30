@@ -441,7 +441,7 @@ pub struct IconRun {
     size_milli: u16
     /// An `ICON_*` kind; bit 7 (`ICON_OVERLAY`) draws on the modal overlay layer.
     kind: u8
-    /// For `ICON_SYMBOL`: bits 0..2 weight (0 regular .. 3 bold), bit 3 (`ICON_MULTICOLOR`) multicolor.
+    /// For `ICON_SYMBOL`: bits 0..2 weight (0 regular .. 3 bold), bit 3 (`ICON_MULTICOLOR`), bit 4 (`ICON_HIERARCHICAL`), bit 5 (`ICON_RICH_COLOR`).
     weight: u8
     /// sRGB tint rgba (0..255) for monochrome `ICON_SYMBOL`; optional alpha (1..254) for full-color icons.
     rgba: [u8; 4]
@@ -454,6 +454,8 @@ pub const ICON_EMOJI: u8 = 2u8
 pub const ICON_PREWARM: u8 = 3u8
 pub const ICON_OVERLAY: u8 = 128u8
 pub const ICON_MULTICOLOR: u8 = 8u8
+pub const ICON_HIERARCHICAL: u8 = 16u8
+pub const ICON_RICH_COLOR: u8 = 32u8
 
 /// An image the renderer holds, uploaded with `MacShell.upload_image`, or an external texture slot
 /// (`ImageId.external`); `0` names none.

@@ -167,7 +167,7 @@ priv fn view_emit_widget_strip(
         if aw.icon_kind == ICON_IMAGE_FILE {
             view_emit_icon(mut vs, icon_r, full_clip, aw.symbol, ICON_IMAGE_FILE, 0, 4.0, IconTint.Native)
         } else {
-            view_emit_icon(mut vs, icon_r, full_clip, aw.symbol, ICON_SF_SYMBOL, 1, 14.5, IconTint.Role { ink: aw.icon_ink, state: State.Rest })
+            custom_emit_strip_widget_icon(mut vs, icon_r, full_clip, aw.symbol, aw.icon_ink, is_sel)
         }
         view_emit_widget_text(mut vs, aw, r, slot_x + 32.0, right_edge, is_sel, now_s, full_clip)
         if has_action {

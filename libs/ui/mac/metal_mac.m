@@ -25,6 +25,7 @@
 #include <math.h>
 #include "../switchblade_mark.h"
 #include "../switchblade_icons.h"
+#include "custom_color_icons_mac.h"
 #include <objc/runtime.h>
 #include <os/lock.h>
 #include <pthread.h>
@@ -2595,7 +2596,8 @@ static const AtlasEntry *lookup_or_raster_icon(
     uint16_t pw,
     uint16_t ph,
     const uint8_t *bytes,
-    uint32_t len
+    uint32_t len,
+    uint32_t rgb24
 ) {
     if (!m->icon_atlas_tex || !bytes || len == 0) return NULL;
     uint8_t key_w = weight;
@@ -2614,6 +2616,10 @@ static const AtlasEntry *lookup_or_raster_icon(
     }
 
     uint64_t key = fnv1a_icon_key(kind, key_w, key_sm, pw, ph, bytes, len);
+    if (kind == UI_ICON_SYMBOL && (weight & UI_ICON_RICH_COLOR) != 0u) {
+        key ^= ((uint64_t)rgb24 * 0x9e3779b97f4a7c15ULL);
+        key *= 0x100000001b3ULL;
+    }
     uint64_t khash = fnv1a_bytes(bytes, len);
     uint32_t insert_ix = ICON_HASH_SIZE;
     AtlasEntry *hit = icon_map_find(m, key, &insert_ix);
@@ -2632,7 +2638,7 @@ static const AtlasEntry *lookup_or_raster_icon(
     if (kind == UI_ICON_FILE && !m->headless && !m->capturing_offscreen && [str containsString:@"/"]) {
         enqueue_async_file_icon(m, key, khash, str, pw, ph, true);
         const char *ext = [[str lowercaseString] hasSuffix:@".app"] ? "app" : "dat";
-        return lookup_or_raster_icon(m, UI_ICON_FILE, 0u, 0u, pw, ph, (const uint8_t *)ext, 3u);
+        return lookup_or_raster_icon(m, UI_ICON_FILE, 0u, 0u, pw, ph, (const uint8_t *)ext, 3u, 0u);
     }
 
     if (!icon_stage_fits(m, pw, ph)) return NULL;
@@ -2641,6 +2647,116 @@ static const AtlasEntry *lookup_or_raster_icon(
 
     if (kind == UI_ICON_EMOJI) {
         if (!raster_emoji_bgra(str, pw, ph, m->icon_raster_buf)) return NULL;
+    } else if (kind == UI_ICON_SYMBOL && (weight & UI_ICON_RICH_COLOR) != 0u) {
+        CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3);
+        if (!cs) return NULL;
+        CGContextRef ctx = CGBitmapContextCreate(
+            m->icon_raster_buf, pw, ph, 8, bpr, cs,
+            (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst)
+        );
+        if (!ctx) { CGColorSpaceRelease(cs); return NULL; }
+        CGContextSetAllowsAntialiasing(ctx, true);
+        CGContextSetShouldAntialias(ctx, true);
+        CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
+        bool drew_custom = custom_draw_rich_color_icon(str.UTF8String, ctx, (CGFloat)pw, (CGFloat)ph, rgb24);
+        if (!drew_custom) {
+            CGContextRelease(ctx);
+            CGColorSpaceRelease(cs);
+            memset(m->icon_raster_buf, 0, bpr * (size_t)ph);
+#if !TARGET_OS_IOS
+            if (@available(macOS 12.0, *)) {
+                NSImage *base = nil;
+                BOOL prefer_mc = custom_sf_prefers_native_multicolor(str.UTF8String);
+                if (!prefer_mc && custom_sf_try_fill_variant(str.UTF8String)) {
+                    NSImage *filled = [NSImage imageWithSystemSymbolName:[str stringByAppendingString:@".fill"] accessibilityDescription:nil];
+                    if (filled) base = filled;
+                }
+                if (!base) base = [NSImage imageWithSystemSymbolName:str accessibilityDescription:nil];
+                if (!base) return NULL;
+                uint8_t bw = weight & 7u;
+                CGFloat pt = size_milli > 0u ? ((CGFloat)size_milli / 16.0) : ((CGFloat)ph / (CGFloat)m->scale * 0.86);
+                NSFontWeight nw = bw == 1u ? NSFontWeightMedium : (bw == 2u ? NSFontWeightSemibold : (bw >= 3u ? NSFontWeightBold : NSFontWeightRegular));
+                NSImageSymbolConfiguration *cfg = [NSImageSymbolConfiguration configurationWithPointSize:pt weight:nw];
+                CGFloat pr = (CGFloat)((rgb24 >> 16) & 0xffu) / 255.0;
+                CGFloat pg = (CGFloat)((rgb24 >> 8) & 0xffu) / 255.0;
+                CGFloat pb = (CGFloat)(rgb24 & 0xffu) / 255.0;
+                NSColor *c1 = [NSColor colorWithDisplayP3Red:pr green:pg blue:pb alpha:1.0];
+                NSColor *c2 = [NSColor colorWithDisplayP3Red:pr green:pg blue:pb alpha:0.44];
+                NSColor *c3 = [NSColor colorWithDisplayP3Red:pr green:pg blue:pb alpha:0.24];
+                if (prefer_mc) {
+                    cfg = [cfg configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationPreferringMulticolor]];
+                } else {
+                    cfg = [cfg configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationWithPaletteColors:@[c1, c2, c3]]];
+                }
+                NSImage *img = [base imageWithSymbolConfiguration:cfg];
+                if (!img) img = base;
+                CGColorSpaceRef cs2 = CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3);
+                CGContextRef ctx2 = cs2 ? CGBitmapContextCreate(
+                    m->icon_raster_buf, pw, ph, 8, bpr, cs2,
+                    (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst)
+                ) : NULL;
+                if (cs2) CGColorSpaceRelease(cs2);
+                if (!ctx2) return NULL;
+                CGContextSetInterpolationQuality(ctx2, kCGInterpolationHigh);
+                NSGraphicsContext *prev = [NSGraphicsContext currentContext];
+                [NSGraphicsContext setCurrentContext:[NSGraphicsContext graphicsContextWithCGContext:ctx2 flipped:NO]];
+                CGSize isz = img.size;
+                CGFloat dw = (CGFloat)pw, dh = (CGFloat)ph, dx = 0.0, dy = 0.0;
+                if (isz.width > 0.0 && isz.height > 0.0) {
+                    CGFloat sc = (CGFloat)fmin(((double)pw * 0.95) / isz.width, ((double)ph * 0.95) / isz.height);
+                    dw = isz.width * sc;
+                    dh = isz.height * sc;
+                    dx = ((CGFloat)pw - dw) * 0.5;
+                    dy = ((CGFloat)ph - dh) * 0.5;
+                }
+                [img drawInRect:NSMakeRect(dx, dy, dw, dh) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0];
+                [NSGraphicsContext setCurrentContext:prev];
+                CGContextRelease(ctx2);
+
+                int min_x = (int)pw, min_y = (int)ph, max_x = -1, max_y = -1;
+                for (int y = 0; y < (int)ph; y++) {
+                    const uint8_t *row = m->icon_raster_buf + (size_t)y * bpr;
+                    for (int x = 0; x < (int)pw; x++) {
+                        if (row[x * 4 + 3] > 16u) {
+                            if (x < min_x) min_x = x;
+                            if (x > max_x) max_x = x;
+                            if (y < min_y) min_y = y;
+                            if (y > max_y) max_y = y;
+                        }
+                    }
+                }
+                if (max_x >= min_x && max_y >= min_y) {
+                    int sx = (((int)pw - 1) - (min_x + max_x)) / 2;
+                    int sy = (((int)ph - 1) - (min_y + max_y)) / 2;
+                    if (sx != 0 || sy != 0) {
+                        uint8_t *tmp = calloc((size_t)ph, bpr);
+                        if (tmp) {
+                            for (int y = min_y; y <= max_y; y++) {
+                                int dy_i = y + sy;
+                                if (dy_i < 0 || dy_i >= (int)ph) continue;
+                                const uint8_t *src = m->icon_raster_buf + (size_t)y * bpr;
+                                uint8_t *dst = tmp + (size_t)dy_i * bpr;
+                                for (int x = min_x; x <= max_x; x++) {
+                                    int dx_i = x + sx;
+                                    if (dx_i < 0 || dx_i >= (int)pw) continue;
+                                    memcpy(dst + (size_t)dx_i * 4u, src + (size_t)x * 4u, 4u);
+                                }
+                            }
+                            memcpy(m->icon_raster_buf, tmp, (size_t)ph * bpr);
+                            free(tmp);
+                        }
+                    }
+                }
+            } else {
+                return NULL;
+            }
+#else
+            return NULL;
+#endif
+        } else {
+            CGContextRelease(ctx);
+            CGColorSpaceRelease(cs);
+        }
     } else if (kind == UI_ICON_SYMBOL && ([str isEqualToString:@"switchblade.mark"] || [str hasPrefix:@"sb."])) {
         // Exact-size alpha masks: app badges need the whole slot, without SF Symbol padding.
         CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3);
@@ -2673,6 +2789,10 @@ static const AtlasEntry *lookup_or_raster_icon(
             weight:weights[MIN(weight & 7u, 3u)]];
         if (weight & UI_ICON_MULTICOLOR) {
             cfg = [cfg configurationByApplyingConfiguration:UIImageSymbolConfiguration.configurationPreferringMulticolor];
+        } else if (weight & UI_ICON_HIERARCHICAL) {
+            if (@available(iOS 15.0, *)) {
+                cfg = [cfg configurationByApplyingConfiguration:[UIImageSymbolConfiguration configurationWithHierarchicalColor:UIColor.whiteColor]];
+            }
         }
         UIImage *img = [UIImage systemImageNamed:str withConfiguration:cfg];
 #else
@@ -2681,6 +2801,7 @@ static const AtlasEntry *lookup_or_raster_icon(
             NSImage *base = [NSImage imageWithSystemSymbolName:str accessibilityDescription:nil];
             if (!base) return NULL;
             bool multicolor = (weight & UI_ICON_MULTICOLOR) != 0u;
+            bool hierarchical = !multicolor && ((weight & UI_ICON_HIERARCHICAL) != 0u);
             uint8_t bw = weight & 7u;
             CGFloat pt = size_milli > 0u ? ((CGFloat)size_milli / 16.0) : ((CGFloat)ph / (CGFloat)m->scale * 0.82);
             NSFontWeight nw = bw == 1u ? NSFontWeightMedium : (bw == 2u ? NSFontWeightSemibold : (bw >= 3u ? NSFontWeightBold : NSFontWeightRegular));
@@ -2688,6 +2809,10 @@ static const AtlasEntry *lookup_or_raster_icon(
             if (multicolor) {
                 if (@available(macOS 12.0, *)) {
                     cfg = [cfg configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationPreferringMulticolor]];
+                }
+            } else if (hierarchical) {
+                if (@available(macOS 12.0, *)) {
+                    cfg = [cfg configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationWithHierarchicalColor:[NSColor whiteColor]]];
                 }
             }
             img = [base imageWithSymbolConfiguration:cfg];
@@ -2808,7 +2933,7 @@ static void shape_icons_to_insts(
         if (base_kind == UI_ICON_PREWARM) {
             if (!want_overlay) {
                 if (m->headless) {
-                    (void)lookup_or_raster_icon(m, UI_ICON_FILE, 0u, 0u, 64u, 64u, ptr, len);
+                    (void)lookup_or_raster_icon(m, UI_ICON_FILE, 0u, 0u, 64u, 64u, ptr, len, 0u);
                 } else {
                     uint64_t key = fnv1a_icon_key(UI_ICON_FILE, 0u, 0u, 64u, 64u, ptr, len);
                     uint64_t khash = fnv1a_bytes(ptr, len);
@@ -2824,7 +2949,7 @@ static void shape_icons_to_insts(
 
         if (is_ov != want_overlay) continue;
         if (!(ir->rect[2] > 0.5f) || !(ir->rect[3] > 0.5f)) continue;
-        bool monochrome_symbol = (base_kind == UI_ICON_SYMBOL) && ((ir->weight & UI_ICON_MULTICOLOR) == 0u);
+        bool monochrome_symbol = (base_kind == UI_ICON_SYMBOL) && ((ir->weight & (UI_ICON_MULTICOLOR | UI_ICON_RICH_COLOR)) == 0u);
         // Alpha 0 is faded out for every kind; a full-color color of all zeros would draw it opaque.
         if (ir->rgba[3] == 0u) continue;
 
@@ -2853,7 +2978,8 @@ static void shape_icons_to_insts(
 
         uint16_t pw = (uint16_t)fminf(128.0f, fmaxf(8.0f, roundf(ir->rect[2] * m->scale)));
         uint16_t ph = (uint16_t)fminf(128.0f, fmaxf(8.0f, roundf(ir->rect[3] * m->scale)));
-        const AtlasEntry *e = lookup_or_raster_icon(m, base_kind, ir->weight, ir->size_milli, pw, ph, ptr, len);
+        uint32_t rgb24 = ((uint32_t)ir->rgba[0] << 16) | ((uint32_t)ir->rgba[1] << 8) | (uint32_t)ir->rgba[2];
+        const AtlasEntry *e = lookup_or_raster_icon(m, base_kind, ir->weight, ir->size_milli, pw, ph, ptr, len, rgb24);
         if (!e || e->w == 0u || e->h == 0u) continue;
 
         GlyphInst *inst = &out_insts[(*out_count)++];

@@ -1,0 +1,388 @@
+/// Liquid Glass semantic icon tiles (SF Hierarchical / Multicolor + tinted translucent wells).
+/// Isolated under `src/custom/` to keep upstream merge surface minimal.
+namespace switchblade
+
+@derive(Copy, Eq)
+pub enum IconHue {
+    Sapphire,
+    Emerald,
+    Amber,
+    Rose,
+    Iris,
+    Teal,
+    Graphite,
+}
+
+@derive(Copy)
+pub struct IconTileStyle {
+    pub fill: ui.Color
+    pub rim: ui.Color
+    pub lip: ui.Color
+    pub fg_r: u8
+    pub fg_g: u8
+    pub fg_b: u8
+}
+
+/// 7-hue OKLCH-derived Liquid Glass palette tuned for Dark & Light modes and Rest & Active states.
+@budget(max_heap_allocs: 0)
+pub fn custom_icon_tile_style(hue: IconHue, mode: Theme, active: bool) -> IconTileStyle {
+    let light = mode == Theme.Light
+    let white = Theme.Dark.border_row(Border.GlassRim, State.Rest)
+    let lip = white.with_alpha(if light { if active { 0.94 } else { 0.86 } } else if active { 0.26 } else { 0.18 })
+    match hue {
+        IconHue.Sapphire => if light {
+            if active {
+                IconTileStyle { fill: color_from_srgb_u8(48, 124, 238, 0.21), rim: color_from_srgb_u8(32, 96, 200, 0.34), lip, fg_r: 14, fg_g: 76, fg_b: 170 }
+            } else {
+                IconTileStyle { fill: color_from_srgb_u8(56, 134, 245, 0.13), rim: color_from_srgb_u8(40, 108, 214, 0.22), lip, fg_r: 24, fg_g: 96, fg_b: 196 }
+            }
+        } else if active {
+            IconTileStyle { fill: color_from_srgb_u8(66, 146, 255, 0.32), rim: color_from_srgb_u8(154, 198, 255, 0.50), lip, fg_r: 214, fg_g: 232, fg_b: 255 }
+        } else {
+            IconTileStyle { fill: color_from_srgb_u8(56, 134, 245, 0.21), rim: color_from_srgb_u8(128, 178, 255, 0.34), lip, fg_r: 148, fg_g: 198, fg_b: 255 }
+        }
+        IconHue.Emerald => if light {
+            if active {
+                IconTileStyle { fill: color_from_srgb_u8(38, 158, 106, 0.21), rim: color_from_srgb_u8(22, 112, 74, 0.34), lip, fg_r: 12, fg_g: 96, fg_b: 60 }
+            } else {
+                IconTileStyle { fill: color_from_srgb_u8(44, 168, 114, 0.13), rim: color_from_srgb_u8(28, 126, 84, 0.22), lip, fg_r: 18, fg_g: 116, fg_b: 74 }
+            }
+        } else if active {
+            IconTileStyle { fill: color_from_srgb_u8(56, 190, 132, 0.31), rim: color_from_srgb_u8(138, 226, 184, 0.48), lip, fg_r: 206, fg_g: 244, fg_b: 224 }
+        } else {
+            IconTileStyle { fill: color_from_srgb_u8(48, 176, 122, 0.20), rim: color_from_srgb_u8(114, 212, 166, 0.32), lip, fg_r: 126, fg_g: 224, fg_b: 176 }
+        }
+        IconHue.Amber => if light {
+            if active {
+                IconTileStyle { fill: color_from_srgb_u8(206, 134, 32, 0.21), rim: color_from_srgb_u8(154, 92, 16, 0.34), lip, fg_r: 124, fg_g: 68, fg_b: 8 }
+            } else {
+                IconTileStyle { fill: color_from_srgb_u8(216, 144, 38, 0.13), rim: color_from_srgb_u8(172, 106, 22, 0.22), lip, fg_r: 148, fg_g: 86, fg_b: 12 }
+            }
+        } else if active {
+            IconTileStyle { fill: color_from_srgb_u8(255, 178, 46, 0.34), rim: color_from_srgb_u8(255, 220, 128, 0.54), lip, fg_r: 255, fg_g: 238, fg_b: 194 }
+        } else {
+            IconTileStyle { fill: color_from_srgb_u8(245, 168, 38, 0.23), rim: color_from_srgb_u8(255, 206, 98, 0.38), lip, fg_r: 255, fg_g: 212, fg_b: 118 }
+        }
+        IconHue.Rose => if light {
+            if active {
+                IconTileStyle { fill: color_from_srgb_u8(204, 68, 86, 0.21), rim: color_from_srgb_u8(160, 46, 62, 0.34), lip, fg_r: 138, fg_g: 32, fg_b: 48 }
+            } else {
+                IconTileStyle { fill: color_from_srgb_u8(214, 78, 94, 0.13), rim: color_from_srgb_u8(176, 56, 72, 0.22), lip, fg_r: 164, fg_g: 44, fg_b: 62 }
+            }
+        } else if active {
+            IconTileStyle { fill: color_from_srgb_u8(238, 102, 116, 0.32), rim: color_from_srgb_u8(255, 168, 178, 0.50), lip, fg_r: 255, fg_g: 218, fg_b: 222 }
+        } else {
+            IconTileStyle { fill: color_from_srgb_u8(226, 92, 106, 0.21), rim: color_from_srgb_u8(248, 146, 156, 0.34), lip, fg_r: 252, fg_g: 158, fg_b: 168 }
+        }
+        IconHue.Iris => if light {
+            if active {
+                IconTileStyle { fill: color_from_srgb_u8(124, 90, 220, 0.21), rim: color_from_srgb_u8(88, 58, 176, 0.34), lip, fg_r: 74, fg_g: 44, fg_b: 156 }
+            } else {
+                IconTileStyle { fill: color_from_srgb_u8(134, 100, 228, 0.13), rim: color_from_srgb_u8(102, 72, 192, 0.22), lip, fg_r: 92, fg_g: 58, fg_b: 184 }
+            }
+        } else if active {
+            IconTileStyle { fill: color_from_srgb_u8(156, 124, 248, 0.32), rim: color_from_srgb_u8(202, 182, 255, 0.50), lip, fg_r: 230, fg_g: 222, fg_b: 255 }
+        } else {
+            IconTileStyle { fill: color_from_srgb_u8(144, 112, 238, 0.21), rim: color_from_srgb_u8(184, 160, 252, 0.34), lip, fg_r: 194, fg_g: 174, fg_b: 255 }
+        }
+        IconHue.Teal => if light {
+            if active {
+                IconTileStyle { fill: color_from_srgb_u8(34, 148, 162, 0.21), rim: color_from_srgb_u8(20, 104, 116, 0.34), lip, fg_r: 12, fg_g: 90, fg_b: 102 }
+            } else {
+                IconTileStyle { fill: color_from_srgb_u8(40, 158, 172, 0.13), rim: color_from_srgb_u8(26, 118, 130, 0.22), lip, fg_r: 18, fg_g: 110, fg_b: 122 }
+            }
+        } else if active {
+            IconTileStyle { fill: color_from_srgb_u8(54, 182, 196, 0.31), rim: color_from_srgb_u8(138, 222, 230, 0.48), lip, fg_r: 206, fg_g: 242, fg_b: 246 }
+        } else {
+            IconTileStyle { fill: color_from_srgb_u8(46, 168, 182, 0.20), rim: color_from_srgb_u8(114, 206, 216, 0.32), lip, fg_r: 126, fg_g: 218, fg_b: 226 }
+        }
+        IconHue.Graphite => if light {
+            if active {
+                IconTileStyle { fill: color_from_srgb_u8(24, 34, 54, 0.16), rim: color_from_srgb_u8(24, 34, 54, 0.30), lip, fg_r: 28, fg_g: 34, fg_b: 46 }
+            } else {
+                IconTileStyle { fill: color_from_srgb_u8(24, 34, 54, 0.10), rim: color_from_srgb_u8(24, 34, 54, 0.20), lip, fg_r: 54, fg_g: 62, fg_b: 76 }
+            }
+        } else if active {
+            IconTileStyle { fill: color_from_srgb_u8(255, 255, 255, 0.16), rim: color_from_srgb_u8(255, 255, 255, 0.28), lip, fg_r: 238, fg_g: 240, fg_b: 245 }
+        } else {
+            IconTileStyle { fill: color_from_srgb_u8(255, 255, 255, 0.09), rim: color_from_srgb_u8(255, 255, 255, 0.17), lip, fg_r: 200, fg_g: 204, fg_b: 212 }
+        }
+    }
+}
+
+/// Explicit semantic hue for every single one of Switchblade's 56 Settings rows (zero Graphite).
+@budget(max_heap_allocs: 0)
+pub fn custom_setting_row_hue(r: SettingRow) -> IconHue {
+    match r {
+        // General
+        .Language | .MenuBarIcon | .DockIcon | .ImportLauncher => IconHue.Sapphire
+        .LoginItem | .DefaultCurrency => IconHue.Emerald
+        .MeetingNotifications | .ScreenShare => IconHue.Rose
+        .SnippetsAutoExpand | .WindowGaps | .AlmostMaximizeSize | .WindowCycling => IconHue.Teal
+        .EmojiSkinTone => IconHue.Amber
+        // Search
+        .FilesInSearch | .FileIncludeFolders => IconHue.Teal
+        .FileIgnorePatterns => IconHue.Rose
+        .ClipInSearch | .LabsHideRowTypes => IconHue.Iris
+        .LabsInlineGhost | .Applications | .FallbackCommands => IconHue.Sapphire
+        .Aliases => IconHue.Amber
+        // Appearance
+        .Appearance => IconHue.Amber
+        .Glass | .LabsFocusedSearch | .Widgets => IconHue.Teal
+        .Accent => IconHue.Rose
+        .UiScale => IconHue.Sapphire
+        .AppIcon => IconHue.Iris
+        // Hotkeys
+        .SummonHotkey | .Hyperkey => IconHue.Iris
+        .CmdTabSwitcher => IconHue.Teal
+        .HotkeyToggleVisibility => IconHue.Sapphire
+        // Clipboard
+        .ClipboardHistory | .ClipMaxItems => IconHue.Iris
+        .ClipEnterAction | .LinkPreviews => IconHue.Sapphire
+        .ClipRetention => IconHue.Amber
+        .ClipMaxBytes => IconHue.Teal
+        .ClipIgnoredApps | .ClipIgnoredPatterns => IconHue.Rose
+        .ClipIgnoreSecrets => IconHue.Emerald
+        // Extensions
+        .ExtensionsFolder => IconHue.Emerald
+        // OpenCode
+        .AiCommandsModel => IconHue.Iris
+        .OpenCodeUrl => IconHue.Sapphire
+        .OpenCodePassword => IconHue.Emerald
+        .OpenCodeCliHint => IconHue.Teal
+        // Permissions
+        .Accessibility => IconHue.Sapphire
+        .Camera | .Calendar => IconHue.Rose
+        .Contacts => IconHue.Amber
+        // Updates
+        .AutoUpdates => IconHue.Emerald
+        .CheckUpdates => IconHue.Sapphire
+        .SendFeedback => IconHue.Iris
+        // Labs
+        .LabsExpandMotion => IconHue.Iris
+        .GlassKnobs => IconHue.Teal
+    }
+}
+
+/// Map `sb.*` custom icons and SF Symbol names to one of the 7 semantic Liquid Glass hues.
+/// Only genuinely dormant/sleep/disabled states map to `Graphite`.
+@budget(max_heap_allocs: 0)
+pub fn custom_icon_hue(symbol: str, fallback: Ink) -> IconHue {
+    match symbol {
+        "sb.clipboard" | "sb.paste-deck" | "clipboard" | "doc.on.clipboard" | "doc.on.clipboard.fill"
+        | "list.clipboard" | "list.clipboard.fill" | "list.bullet.clipboard" | "square.stack.3d.up.fill" | "tray.full"
+        | "sb.chat" | "sb.opencode" | "bubble.left.and.bubble.right" | "bubble.left.and.bubble.right.fill"
+        | "bubble.left.and.text.bubble.right" | "character.bubble" | "questionmark.bubble" | "bubble.left"
+        | "brain" | "text.cursor" | "waveform.circle"
+        | "sb.dictionary" | "book" | "book.closed" | "book.closed.fill" | "character.book.closed"
+        | "sb.keyboard" | "command" | "command.square" | "keyboard" | "keyboard.fill" | "keyboard.badge.eye"
+        | "bolt.fill" | "bolt" | "capslock" | "capslock.fill" | "shift" | "hand.tap" | "globe.badge.chevron.backward"
+        | "chevron.left.forwardslash.chevron.right" | "curlybraces" | "wand.and.stars" | "scissors"
+        | "moon.fill" | "arrow.up.and.down.circle" | "eye.slash.circle" => IconHue.Iris
+
+        "sb.schedule" | "calendar" | "calendar.badge.plus" | "calendar.badge.clock" | "calendar.circle"
+        | "calendar.badge.exclamationmark" | "bell.badge" | "bell.badge.fill" | "bell.slash.fill"
+        | "sb.audio" | "sb.mute" | "sb.media-play-pause" | "sb.media-next" | "sb.media-prev"
+        | "music.note" | "speaker.wave.1.fill" | "speaker.wave.2" | "speaker.wave.2.fill" | "speaker.wave.3.fill"
+        | "speaker.plus.fill" | "speaker.minus.fill" | "speaker.slash" | "speaker.slash.fill"
+        | "mic" | "mic.fill" | "mic.slash.fill" | "waveform" | "airplayaudio" | "cable.connector"
+        | "headphones" | "airpodspro" | "play.circle.fill" | "play.rectangle" | "play.rectangle.on.rectangle"
+        | "playpause.fill" | "forward.end.fill" | "backward.end.fill" | "record.circle" | "video.fill"
+        | "sb.color-picker" | "sb.dark-mode" | "eyedropper" | "eyedropper.halffull"
+        | "paintpalette" | "paintpalette.fill" | "paintbrush.fill" | "swatchpalette" | "swatchpalette.fill"
+        | "circle.lefthalf.filled" | "moon.stars" | "moon.stars.fill" | "camera" | "camera.fill" | "sb.camera" | "drop.fill"
+        | "sb.quit" | "sb.uninstall" | "trash" | "trash.fill" | "power" | "power.circle.fill"
+        | "rectangle.portrait.and.arrow.right" | "eject.fill" | "ladybug" | "touchid"
+        | "hand.raised.fill" | "hand.raised.slash" | "text.badge.xmark" | "rectangle.dashed.badge.record"
+        | "eye.slash" | "eye.slash.fill" | "xmark.circle" | "xmark.circle.fill" => IconHue.Rose
+
+        "sb.weather" | "cloud.sun" | "cloud.sun.fill" | "sun.max" | "sun.max.fill"
+        | "cloud.rain.fill" | "cloud.bolt.rain.fill" | "cloud.snow.fill" | "wind" | "thermometer.medium"
+        | "cloud.fog.fill" | "cloud.moon.fill" | "cloud.moon.rain.fill"
+        | "sb.timers" | "timer" | "alarm" | "alarm.fill" | "clock" | "clock.fill" | "hourglass"
+        | "clock.arrow.circlepath" | "clock.badge.checkmark" | "clock.badge.exclamationmark" | "repeat"
+        | "sb.emoji" | "face.smiling" | "face.smiling.inverse" | "pin" | "pin.fill" | "star" | "star.fill"
+        | "tag" | "bookmark.fill" | "cup.and.saucer" | "note.text" | "square.and.pencil" | "pencil" | "signature"
+        | "photo" | "photo.fill" | "photo.on.rectangle" | "hand.wave.fill"
+        | "person.2.wave.2" | "person.2.fill" | "person.2.crop.square.stack.fill"
+        | "person.crop.circle" | "person.crop.circle.fill"
+        | "bolt.horizontal.fill" | "exclamationmark.triangle" | "exclamationmark.triangle.fill"
+        | "lightbulb" | "lightbulb.fill" => IconHue.Amber
+
+        "chart.line.uptrend.xyaxis" | "chart.bar" | "chart.bar.fill" | "chart.pie.fill" | "dollarsign.circle"
+        | "sb.processes" | "cpu" | "cpu.fill" | "memorychip" | "gauge.with.dots.needle.33percent"
+        | "gauge.with.dots.needle.67percent" | "activity" | "battery.100" | "gamecontroller.fill"
+        | "sb.secrets" | "sb.lock" | "lock" | "lock.fill" | "lock.shield" | "lock.shield.fill"
+        | "shield" | "shield.fill" | "checkmark.shield" | "checkmark.shield.fill"
+        | "key" | "key.fill" | "person.badge.key" | "externaldrive.badge.checkmark" | "checkmark.seal.fill"
+        | "sb.download" | "puzzlepiece.extension" | "puzzlepiece.extension.fill" | "shippingbox"
+        | "wrench.and.screwdriver" | "map" | "arrow.up.forward.app" | "arrow.right.circle.fill"
+        | "arrow.down.circle" | "arrow.down.circle.fill" | "power.circle" | "app.badge.checkmark"
+        | "checkmark" | "checkmark.circle" | "checkmark.circle.fill"
+        | "network" | "wifi" | "antenna.radiowaves.left.and.right" | "dot.radiowaves.left.and.right" => IconHue.Emerald
+
+        "sb.windows" | "macwindow" | "macwindow.on.rectangle"
+        | "rectangle.split.2x1" | "rectangle.split.2x1.fill" | "rectangle.split.3x1" | "rectangle.3.group"
+        | "rectangle.inset.filled" | "rectangle.expand.vertical"
+        | "rectangle.lefthalf.inset.filled" | "rectangle.righthalf.inset.filled"
+        | "rectangle.tophalf.inset.filled" | "rectangle.bottomhalf.inset.filled"
+        | "rectangle.center.inset.filled" | "rectangle.center.inset.filled.badge.plus"
+        | "rectangle.leadingthird.inset.filled" | "rectangle.trailingthird.inset.filled"
+        | "rectangle.inset.topleft.filled" | "rectangle.inset.topright.filled"
+        | "rectangle.inset.bottomleft.filled" | "rectangle.inset.bottomright.filled"
+        | "arrow.up.left.and.arrow.down.right" | "arrow.up.left.and.arrow.down.right.circle"
+        | "arrow.left.and.right" | "arrow.up.and.down" | "aspectratio" | "plus.rectangle" | "minus.rectangle"
+        | "arrow.up.square" | "arrow.down.square" | "arrow.left.square" | "arrow.right.square"
+        | "arrow.left.to.line" | "arrow.up.to.line" | "arrow.down.to.line" | "rectangle.stack"
+        | "square.grid.2x2" | "square.grid.2x2.fill" | "sb.widgets" | "uiwindow.split.2x1"
+        | "display" | "desktopcomputer"
+        | "sb.files" | "sb.snippets" | "sb.quicklinks" | "sb.screen-ocr"
+        | "folder" | "folder.fill" | "folder.badge.plus" | "folder.badge.gearshape"
+        | "doc.text" | "doc.text.fill" | "doc.text.magnifyingglass" | "arrow.down.doc" | "text.quote"
+        | "viewfinder" | "text.viewfinder" | "camera.viewfinder"
+        | "internaldrive" | "internaldrive.fill" | "externaldrive"
+        | "square.on.square" | "rectangle.on.rectangle" | "drop" | "slider.horizontal.3" => IconHue.Teal
+
+        "sb.tabs" | "sb.settings" | "sb.calculator" | "sb.refresh" | "sb.dock-bar"
+        | "globe" | "safari" | "safari.fill" | "link" | "link.badge.plus" | "magnifyingglass" | "exclamationmark.magnifyingglass"
+        | "gearshape" | "gearshape.fill" | "gear" | "equal" | "equal.square.fill" | "plus.forwardslash.minus"
+        | "arrow.left.arrow.right" | "arrow.triangle.2.circlepath" | "arrow.clockwise"
+        | "arrow.clockwise.circle" | "arrow.clockwise.circle.fill" | "arrow.counterclockwise" | "arrow.counterclockwise.circle.fill"
+        | "arrow.uturn.backward" | "arrow.turn.down.right" | "arrow.right.to.line" | "return"
+        | "textformat" | "textformat.size" | "textformat.size.larger" | "textformat.size.smaller" | "character.cursor.ibeam"
+        | "terminal" | "terminal.fill" | "sb.scripts" | "server.rack" | "app.badge"
+        | "dock.rectangle" | "menubar.rectangle" | "menubar.arrow.up.rectangle" | "square.and.arrow.down"
+        | "accessibility" | "location.fill" | "computermouse.fill" | "hand.point.up.left.fill" | "printer.fill"
+        | "hand.wave" | "eye.fill" | "info.circle" => IconHue.Sapphire
+
+        "sb.sleep" | "moon.zzz" | "moon.zzz.fill" | "minus.circle" => IconHue.Graphite
+
+        _ => match fallback {
+            Ink.Ok => IconHue.Emerald
+            Ink.Warn => IconHue.Amber
+            Ink.Danger => IconHue.Rose
+            Ink.Link => IconHue.Iris
+            Ink.Quiet | Ink.Faint => IconHue.Graphite
+            _ => IconHue.Sapphire
+        }
+    }
+}
+
+/// Resolve jewel hue while honoring explicit extension tint presets (`Teal`, `Copper`, `Monochrome`, `Ink.Link`).
+@budget(max_heap_allocs: 0)
+pub fn custom_icon_hue_for_jewel(symbol: str, preset: AccentPreset, fallback: Ink) -> IconHue {
+    if preset == AccentPreset.Monochrome && fallback == Ink.Quiet { return IconHue.Graphite }
+    if fallback == Ink.Link { return IconHue.Iris }
+    if preset == AccentPreset.Teal { return IconHue.Teal }
+    if preset == AccentPreset.Copper { return IconHue.Amber }
+    custom_icon_hue(symbol, fallback)
+}
+
+/// Root 24x24 pt tinted Liquid Glass squircle (preserves exact 2-quad structure for icon tests).
+priv fn custom_emit_root_glass_tile(mut vs: LauncherViewState, tile: ui.Rect, clip: ui.Rect, symbol: str, j: JewelTile) {
+    let ov: u8 = if (j.layer & 4) != 0 { RUN_OV } else { 0 }
+    let light = vs.th.mode == Theme.Light
+    let hue = custom_icon_hue_for_jewel(symbol, j.preset, j.ink)
+    let st = custom_icon_tile_style(hue, vs.th.mode, j.selected)
+    view_glass_quad(mut vs, tile, clip, 2, j.layer | PANEL_CORNER, 5.5, 0.65, 0.0, 0.0, 0.0,
+        view_faded(vs, st.fill), view_faded(vs, st.rim), gradient: if light { 0.12 } else { 0.06 })
+    view_glass_quad(mut vs, tile.inset(0.45), clip, 2, j.layer | PANEL_CORNER, 5.05, 0.60, 0.0, 0.0, 0.0,
+        ui.Color.clear(), view_faded(vs, st.lip), sheen: 0.55, corner: 0.22)
+    let (off, len) = if symbol.len() > 0 { view_push_text(mut vs.text, symbol) } else { (0u32, 0u32) }
+    let a8 = view_fade_a8(255, vs.fade)
+    encode_icon_run(mut vs.icons, tile.inset(4.0), clip, off, len, ICON_SF_SYMBOL | ov, 1 | ui.ICON_RICH_COLOR, 14.5, st.fg_r, st.fg_g, st.fg_b, a8)
+}
+
+/// Compact 21x21 pt row jewel and 15x15 pt footer badge (preserves `weight == 2` for icon tests).
+priv fn custom_emit_compact_jewel_tile(mut vs: LauncherViewState, rect: ui.Rect, tile: ui.Rect, clip: ui.Rect, symbol: str, j: JewelTile) {
+    let ov: u8 = if (j.layer & 4) != 0 { RUN_OV } else { 0 }
+    let hue = custom_icon_hue_for_jewel(symbol, j.preset, j.ink)
+    let st = custom_icon_tile_style(hue, vs.th.mode, j.selected)
+    let (goff, glen) = view_push_text(mut vs.text, symbol)
+    let a8 = view_fade_a8(255, vs.fade)
+    if rect.w > 20.0 {
+        view_glass_quad(
+            mut vs, tile, clip, 2, j.layer, 5.0, RULE_W, 4.0, 0.020, 0.0,
+            view_faded(vs, st.fill), view_faded(vs, st.rim),
+            sheen: 0.42, corner: 0.22, gradient: 0.08,
+        )
+        let glyph = if j.contact_photo { tile } else { tile.inset(4.0) }
+        let kind = if j.contact_photo { ICON_CONTACT } else { ICON_SF_SYMBOL }
+        encode_icon_run(mut vs.icons, glyph, clip, goff, glen, kind | ov, 2, 12.0, st.fg_r, st.fg_g, st.fg_b, a8)
+    } else {
+        view_layer_box(mut vs, rect, clip, j.layer, 4.0, 0.5, st.fill, st.rim)
+        let glyph = if j.contact_photo { rect } else { rect.inset(2.5) }
+        let kind = if j.contact_photo { ICON_CONTACT } else { ICON_SF_SYMBOL }
+        encode_icon_run(mut vs.icons, glyph, clip, goff, glen, kind | ov, 2, 9.2, st.fg_r, st.fg_g, st.fg_b, a8)
+    }
+}
+
+/// Compact list row symbol tile (Settings, Widgets, Clipboard, Timers, Audio, etc.).
+/// Keeps `flags: layer` (without `PANEL_CORNER`) to satisfy `view_tests.blood`.
+priv fn custom_emit_row_symbol_tile(mut vs: LauncherViewState, tile: ui.Rect, t: RowSymbolTile, clip: ui.Rect, layer: u32) {
+    let light = vs.th.mode == Theme.Light
+    let fallback = match RowSymbolTile.tint(t) {
+        IconTint.Role { ink, state: _ } => ink
+        IconTint.Native => Ink.Text
+    }
+    let hue = if t.muted {
+        IconHue.Graphite
+    } else {
+        match t.hue {
+            .Some(h) => h
+            .None => custom_icon_hue(t.symbol, fallback)
+        }
+    }
+    let active = t.selected || t.lit
+    let st = custom_icon_tile_style(hue, vs.th.mode, active)
+    view_glass_quad(
+        mut vs, tile, clip, 2, layer, 5.5, RULE_W, 4.0, 0.018, 0.0,
+        view_faded(vs, st.fill), view_faded(vs, st.rim),
+        sheen: 0.42, corner: 0.22, gradient: if light { 0.09 } else { 0.06 },
+    )
+    let ov: u8 = if (layer & 4) != 0 { RUN_OV } else { 0 }
+    let (off, len) = if t.symbol.len() > 0 { view_push_text(mut vs.text, t.symbol) } else { (0u32, 0u32) }
+    let a8 = view_fade_a8(255, vs.fade)
+    if !t.muted {
+        encode_icon_run(mut vs.icons, tile.inset(4.0), clip, off, len, ICON_SF_SYMBOL | ov, 2 | ui.ICON_RICH_COLOR, 12.0, st.fg_r, st.fg_g, st.fg_b, a8)
+    } else {
+        encode_icon_run(mut vs.icons, tile.inset(4.0), clip, off, len, ICON_SF_SYMBOL | ov, 2 | ui.ICON_HIERARCHICAL, 12.0, st.fg_r, st.fg_g, st.fg_b, a8)
+    }
+}
+
+/// Empty-state Liquid Glass tile (exact 1 quad + 1 icon for `view_tests.blood`).
+priv fn custom_emit_empty_state_tile(mut vs: LauncherViewState, tile: ui.Rect, clip: ui.Rect, symbol: str) {
+    let hue = custom_icon_hue(symbol, Ink.Accent)
+    let st = custom_icon_tile_style(hue, vs.th.mode, false)
+    view_glass_quad(
+        mut vs, tile, clip, 3, LAYER_BASE, RADIUS_INNER, RULE_W, 3.5, 0.014, 0.0,
+        view_faded(vs, st.fill), view_faded(vs, st.rim),
+        sheen: 0.55, corner: 0.20, gradient: if vs.th.mode == Theme.Light { 0.08 } else { 0.05 },
+    )
+    let (off, len) = if symbol.len() > 0 { view_push_text(mut vs.text, symbol) } else { (0u32, 0u32) }
+    let a8 = view_fade_a8(255, vs.fade)
+    encode_icon_run(mut vs.icons, tile.inset(10.0), clip, off, len, ICON_SF_SYMBOL, 1 | ui.ICON_RICH_COLOR, 18.0, st.fg_r, st.fg_g, st.fg_b, a8)
+}
+
+/// 36x36 pt permission primer / card headline jewel (exact 1 quad + 1 icon for `view_tests.blood`).
+priv fn custom_emit_large_jewel(mut vs: LauncherViewState, tile: ui.Rect, clip: ui.Rect, accent: Ink, symbol: str, layer: u32) {
+    let hue = custom_icon_hue(symbol, accent)
+    let st = custom_icon_tile_style(hue, vs.th.mode, true)
+    view_glass_quad(
+        mut vs, tile, clip, 3, layer, 9.0, RULE_W, 5.0, 0.018, 0.0,
+        view_faded(vs, st.fill), view_faded(vs, st.rim),
+        sheen: 0.90, corner: 0.22, gradient: if vs.th.mode == Theme.Light { 0.10 } else { 0.06 },
+    )
+    let (off, len) = view_push_text(mut vs.text, symbol)
+    let ov: u8 = if (layer & 4) != 0 { RUN_OV } else { 0 }
+    let a8 = view_fade_a8(255, vs.fade)
+    encode_icon_run(mut vs.icons, tile.inset(7.0), clip, off, len, ICON_SF_SYMBOL | ov, 2 | ui.ICON_RICH_COLOR, 19.0, st.fg_r, st.fg_g, st.fg_b, a8)
+}
+
+/// Unboxed Root widget strip icon with SF Hierarchical or native Multicolor rendering.
+priv fn custom_emit_strip_widget_icon(mut vs: LauncherViewState, rect: ui.Rect, clip: ui.Rect, symbol: str, ink: Ink, is_sel: bool) {
+    let (off, len) = if symbol.len() > 0 { view_push_text(mut vs.text, symbol) } else { (0u32, 0u32) }
+    let a8 = view_fade_a8(255, vs.fade)
+    let st = custom_icon_tile_style(custom_icon_hue(symbol, ink), vs.th.mode, is_sel)
+    encode_icon_run(mut vs.icons, rect, clip, off, len, ICON_SF_SYMBOL, 1 | ui.ICON_RICH_COLOR, 14.5, st.fg_r, st.fg_g, st.fg_b, a8)
+}

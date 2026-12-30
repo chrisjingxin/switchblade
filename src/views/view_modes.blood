@@ -502,7 +502,7 @@ priv fn render_widgets_view(
             view_emit_row_symbol_tile(
                 mut vs,
                 ui.Rect { x: SPINE_X, y: cy - ROW_ICON_SIZE * 0.5, w: ROW_ICON_SIZE, h: ROW_ICON_SIZE },
-                RowSymbolTile { symbol: slot.symbol, accent: slot.enabled, selected: is_sel },
+                RowSymbolTile { symbol: slot.symbol, accent: slot.enabled, selected: is_sel, muted: !slot.enabled },
                 list_clip,
                 LAYER_BASE,
             )

@@ -115,7 +115,9 @@ extern "C" {
 #define UI_ICON_EMOJI      2u
 #define UI_ICON_PREWARM    3u
 #define UI_ICON_OVERLAY    0x80u
-#define UI_ICON_MULTICOLOR 0x08u
+#define UI_ICON_MULTICOLOR   0x08u
+#define UI_ICON_HIERARCHICAL 0x10u
+#define UI_ICON_RICH_COLOR   0x20u
 
 // Generic haptic patterns (libs/ui/host_abi.blood's HAPTIC_*).
 #define UI_HAPTIC_ALIGNMENT    0u

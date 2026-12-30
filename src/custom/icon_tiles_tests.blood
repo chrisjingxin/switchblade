@@ -1,0 +1,132 @@
+/// Unit tests for semantic Liquid Glass icon tiles and exhaustive hue coverage.
+namespace switchblade
+
+priv fn it_full() -> ui.Rect {
+    ui.Rect { x: 0.0, y: 0.0, w: PANEL_W, h: PANEL_H }
+}
+
+test "custom_icon_hue groups SF Symbols and sb.* icons across all 7 semantic hues" {
+    assert custom_icon_hue("sb.clipboard", Ink.Text) == IconHue.Iris
+    assert custom_icon_hue("doc.on.clipboard.fill", Ink.Text) == IconHue.Iris
+    assert custom_icon_hue("bubble.left.and.bubble.right.fill", Ink.Text) == IconHue.Iris
+    assert custom_icon_hue("chevron.left.forwardslash.chevron.right", Ink.Text) == IconHue.Iris
+
+    assert custom_icon_hue("calendar", Ink.Text) == IconHue.Rose
+    assert custom_icon_hue("sb.audio", Ink.Text) == IconHue.Rose
+    assert custom_icon_hue("trash.fill", Ink.Text) == IconHue.Rose
+    assert custom_icon_hue("eye.slash", Ink.Text) == IconHue.Rose
+
+    assert custom_icon_hue("cloud.sun.fill", Ink.Text) == IconHue.Amber
+    assert custom_icon_hue("sb.timers", Ink.Text) == IconHue.Amber
+    assert custom_icon_hue("sb.emoji", Ink.Text) == IconHue.Amber
+    assert custom_icon_hue("photo", Ink.Text) == IconHue.Amber
+
+    assert custom_icon_hue("chart.line.uptrend.xyaxis", Ink.Text) == IconHue.Emerald
+    assert custom_icon_hue("shield.fill", Ink.Text) == IconHue.Emerald
+    assert custom_icon_hue("sb.download", Ink.Text) == IconHue.Emerald
+    assert custom_icon_hue("dollarsign.circle", Ink.Text) == IconHue.Emerald
+
+    assert custom_icon_hue("sb.windows", Ink.Text) == IconHue.Teal
+    assert custom_icon_hue("sb.widgets", Ink.Text) == IconHue.Teal
+    assert custom_icon_hue("folder.fill", Ink.Text) == IconHue.Teal
+    assert custom_icon_hue("doc.text", Ink.Text) == IconHue.Teal
+
+    assert custom_icon_hue("gearshape.fill", Ink.Text) == IconHue.Sapphire
+    assert custom_icon_hue("sb.settings", Ink.Text) == IconHue.Sapphire
+    assert custom_icon_hue("globe", Ink.Text) == IconHue.Sapphire
+
+    assert custom_icon_hue("sb.sleep", Ink.Text) == IconHue.Graphite
+    assert custom_icon_hue("moon.zzz.fill", Ink.Text) == IconHue.Graphite
+
+    assert custom_icon_hue("unknown.symbol.name", Ink.Ok) == IconHue.Emerald
+    assert custom_icon_hue("unknown.symbol.name", Ink.Warn) == IconHue.Amber
+    assert custom_icon_hue("unknown.symbol.name", Ink.Danger) == IconHue.Rose
+    assert custom_icon_hue("unknown.symbol.name", Ink.Link) == IconHue.Iris
+    assert custom_icon_hue("unknown.symbol.name", Ink.Quiet) == IconHue.Graphite
+    assert custom_icon_hue("unknown.symbol.name", Ink.Text) == IconHue.Sapphire
+}
+
+test "all 56 Settings rows carry explicit non-Graphite semantic hues with disambiguations" {
+    for i: u64 in 0..SETTING_ROW_COUNT {
+        let r = SettingRow.from_ix(i)
+        assert custom_setting_row_hue(r) != IconHue.Graphite
+    }
+    assert custom_setting_row_hue(SettingRow.ScreenShare) == IconHue.Rose
+    assert custom_setting_row_hue(SettingRow.HotkeyToggleVisibility) == IconHue.Sapphire
+    assert custom_setting_row_hue(SettingRow.FileIncludeFolders) == IconHue.Teal
+    assert custom_setting_row_hue(SettingRow.ExtensionsFolder) == IconHue.Emerald
+    assert custom_setting_row_hue(SettingRow.Appearance) == IconHue.Amber
+    assert custom_setting_row_hue(SettingRow.Accent) == IconHue.Rose
+    assert custom_setting_row_hue(SettingRow.LoginItem) == IconHue.Emerald
+    assert custom_setting_row_hue(SettingRow.DefaultCurrency) == IconHue.Emerald
+    assert custom_setting_row_hue(SettingRow.MeetingNotifications) == IconHue.Rose
+}
+
+test "all non-sleep built-in commands and all macOS/Windows Settings panes map to non-Graphite hues" {
+    for s in BUILTIN_CMD_SPECS {
+        let is_sleep = s.action is SystemAction.SleepDisplays | SystemAction.StartScreenSaver | SystemAction.Sleep
+        if !is_sleep {
+            assert custom_icon_hue(s.symbol, cmd_accent_ink(cmd_slug(s.action))) != IconHue.Graphite
+        }
+    }
+    for p in builtin_settings_panes() {
+        assert custom_icon_hue(p.symbol, Ink.Accent) != IconHue.Graphite
+    }
+    for p in windows_settings_panes() {
+        assert custom_icon_hue(p.symbol, Ink.Accent) != IconHue.Graphite
+    }
+}
+
+test "all 5 Clipboard kinds map to distinct vivid semantic hues" {
+    assert custom_icon_hue(clip_kind_symbol(ClipKind.Text), Ink.Text) == IconHue.Teal
+    assert custom_icon_hue(clip_kind_symbol(ClipKind.Link), Ink.Text) == IconHue.Sapphire
+    assert custom_icon_hue(clip_kind_symbol(ClipKind.Code), Ink.Text) == IconHue.Iris
+    assert custom_icon_hue(clip_kind_symbol(ClipKind.Color), Ink.Text) == IconHue.Rose
+    assert custom_icon_hue(clip_kind_symbol(ClipKind.Image), Ink.Text) == IconHue.Amber
+}
+
+test "custom_icon_hue_for_jewel honors extension presets and keeps Monochrome quiet" {
+    assert custom_icon_hue_for_jewel("lock.fill", AccentPreset.Teal, Ink.Accent) == IconHue.Teal
+    assert custom_icon_hue_for_jewel("timer", AccentPreset.Copper, Ink.Warn) == IconHue.Amber
+    assert custom_icon_hue_for_jewel("globe", AccentPreset.Sapphire, Ink.Link) == IconHue.Iris
+    assert custom_icon_hue_for_jewel("gear", AccentPreset.Monochrome, Ink.Quiet) == IconHue.Graphite
+}
+
+test "custom_icon_tile_style differentiates Dark/Light and Rest/Active with proper contrast" {
+    let dark_rest = custom_icon_tile_style(IconHue.Sapphire, Theme.Dark, false)
+    let dark_active = custom_icon_tile_style(IconHue.Sapphire, Theme.Dark, true)
+    let light_rest = custom_icon_tile_style(IconHue.Sapphire, Theme.Light, false)
+    let light_active = custom_icon_tile_style(IconHue.Sapphire, Theme.Light, true)
+
+    assert dark_rest.fill != dark_active.fill
+    assert light_rest.fill != light_active.fill
+    assert dark_rest.fill != light_rest.fill
+    assert dark_rest.fg_r > light_rest.fg_r
+    assert dark_rest.fg_g > light_rest.fg_g
+    assert dark_rest.fg_b > light_rest.fg_b
+    assert dark_active.fg_r >= dark_rest.fg_r
+    assert light_active.fg_r <= light_rest.fg_r
+}
+
+test "view_emit_row_symbol_tile applies hierarchical, multicolor, explicit hue, and muted Graphite styles" {
+    let slot = row_icon_rect(LIST_TOP)
+    let vs = LauncherViewState.new()
+    view_emit_row_symbol_tile(mut vs, slot, RowSymbolTile { symbol: "gearshape.fill" }, it_full(), LAYER_BASE)
+    view_emit_row_symbol_tile(mut vs, slot, RowSymbolTile { symbol: "cloud.sun.fill" }, it_full(), LAYER_BASE)
+    view_emit_row_symbol_tile(mut vs, slot, RowSymbolTile { symbol: "cloud.sun.fill", muted: true }, it_full(), LAYER_BASE)
+    view_emit_row_symbol_tile(mut vs, slot, RowSymbolTile { symbol: "eye.slash", hue: .Some(IconHue.Sapphire) }, it_full(), LAYER_BASE)
+
+    assert vs.buffers.quads.len() == 4 && vs.icons.len() == 4
+    assert vs.buffers.quads[0].flags == LAYER_BASE
+    assert vs.icons[0].weight == (2 | ui.ICON_RICH_COLOR)
+    assert vs.icons[1].weight == (2 | ui.ICON_RICH_COLOR)
+    assert vs.icons[2].weight == (2 | ui.ICON_HIERARCHICAL)
+    let muted_st = custom_icon_tile_style(IconHue.Graphite, vs.th.mode, false)
+    assert vs.icons[2].rgba[0] == muted_st.fg_r && vs.icons[2].rgba[1] == muted_st.fg_g && vs.icons[2].rgba[2] == muted_st.fg_b
+    let sap_st = custom_icon_tile_style(IconHue.Sapphire, vs.th.mode, false)
+    assert vs.icons[3].rgba[0] == sap_st.fg_r && vs.icons[3].rgba[1] == sap_st.fg_g && vs.icons[3].rgba[2] == sap_st.fg_b
+}
+
+test "l10n Size translates cleanly to 大小" {
+    assert l10n_ui_text(UiLang.ZhCN, "Size") == "大小"
+}

@@ -114,6 +114,8 @@ pub struct RowSymbolTile {
     pub accent: bool = false
     pub selected: bool = false
     pub lit: bool = false
+    pub muted: bool = false
+    pub hue: Option<IconHue> = .None
 }
 
 /// App icons include a transparent margin; badges keep their own bounds.
@@ -141,46 +143,12 @@ pub struct JewelTile {
 
 /// Render a Tahoe superellipse glass jewel (or compact footer badge) for `j`.
 priv fn view_emit_jewel_tile_with(mut vs: LauncherViewState, rect: ui.Rect, clip: ui.Rect, symbol: str, j: JewelTile) {
-    let ov: u8 = if (j.layer & 4) != 0 { RUN_OV } else { 0 }
     let tile = cmd_icon_tile_rect(rect)
     if rect.w == ROOT_ICON_SIZE && !j.contact_photo {
-        let light = vs.th.mode == Theme.Light
-        let white = Theme.Dark.border_row(Border.GlassRim, State.Rest)
-        let black = Theme.Light.border_row(Border.GlassRim, State.Rest)
-        let fill = if light { black.with_alpha(if j.selected { 0.115 } else { 0.095 }) }
-            else { white.with_alpha(if j.selected { 0.018 } else { 0.013 }) }
-        let edge = black.with_alpha(if light { 0.20 } else { 0.58 })
-        let lip = white.with_alpha(if light { if j.selected { 0.92 } else { 0.85 } } else if j.selected { 0.19 } else { 0.15 })
-        view_glass_quad(mut vs, tile, clip, 2, j.layer | PANEL_CORNER, 5.5, 0.5, 0.0, 0.0, 0.0,
-            view_faded(vs, fill), view_faded(vs, edge), gradient: if light { 0.14 } else { 0.022 })
-        view_glass_quad(mut vs, tile.inset(0.45), clip, 2, j.layer | PANEL_CORNER, 5.05, 0.60, 0.0, 0.0, 0.0,
-            ui.Color.clear(), view_faded(vs, lip), sheen: 0.55, corner: 0.20)
-        view_emit_icon(mut vs, tile.inset(4.0), clip, symbol, ICON_SF_SYMBOL | ov, 1, 14.5,
-            IconTint.Role { ink: if j.selected { Ink.Title } else { Ink.Text }, state: if j.selected { State.Selected } else { State.Rest } })
+        custom_emit_root_glass_tile(mut vs, tile, clip, symbol, j)
         return ()
     }
-    let glyph_row = Theme.Dark.accent_ink_row(j.preset, j.ink, State.Selected)
-    let (goff, glen) = view_push_text(mut vs.text, symbol)
-    if rect.w > 20.0 {
-        view_glass_quad(
-            mut vs, tile, clip, 2, j.layer, tile.w * 0.5, RULE_W, 5.0, 0.035, 0.0,
-            view_faded(vs, Theme.Light.accent_ink_row(j.preset, j.ink, State.Rest).with_alpha(if j.selected { 0.88 } else { 0.82 })),
-            view_faded(vs, Theme.Dark.accent_ink_row(j.preset, j.ink, State.Rest).with_alpha(if j.selected { 0.48 } else { 0.38 })),
-            sheen: 0.35, corner: 0.22, gradient: 0.08,
-        )
-        let glyph = if j.contact_photo { tile } else { tile.inset(4.0) }
-        let kind = if j.contact_photo { ICON_CONTACT } else { ICON_SF_SYMBOL }
-        encode_icon_run(mut vs.icons, glyph, clip, goff, glen, kind | ov, 2, 12.0, glyph_row.r8(), glyph_row.g8(), glyph_row.b8(), view_fade_a8(glyph_row.a8(), vs.fade))
-    } else {
-        view_layer_box(
-            mut vs, rect, clip, j.layer, rect.w * 0.5, 0.5,
-            Theme.Light.accent_ink_row(j.preset, j.ink, State.Rest).with_alpha(0.92),
-            Theme.Dark.accent_ink_row(j.preset, j.ink, State.Rest).with_alpha(0.48),
-        )
-        let glyph = if j.contact_photo { rect } else { rect.inset(2.5) }
-        let kind = if j.contact_photo { ICON_CONTACT } else { ICON_SF_SYMBOL }
-        encode_icon_run(mut vs.icons, glyph, clip, goff, glen, kind | ov, 2, 9.2, glyph_row.r8(), glyph_row.g8(), glyph_row.b8(), view_fade_a8(glyph_row.a8(), vs.fade))
-    }
+    custom_emit_compact_jewel_tile(mut vs, rect, tile, clip, symbol, j)
 }
 
 /// Render Switchblade's signature 21×21 pt p=4.4 Tahoe superellipse glass jewel (or 15×15 footer
@@ -232,23 +200,7 @@ pub fn RowSymbolTile.tint(t: RowSymbolTile) -> IconTint {
 
 /// Draw row symbol tile `t` over `tile` on quad layer `layer` as a Tahoe p=4.4 superellipse glass tile.
 priv fn view_emit_row_symbol_tile(mut vs: LauncherViewState, tile: ui.Rect, t: RowSymbolTile, clip: ui.Rect, layer: u32) {
-    let fill = if t.accent {
-        view_glass_themed(vs.th, if t.selected { GlassTone.AccentFill } else { GlassTone.AccentSubtle })
-    } else {
-        view_glass_themed(vs.th, if t.selected { GlassTone.ControlLit } else { GlassTone.CardActive })
-    }
-    let rim = if t.accent {
-        view_glass_themed(vs.th, if t.selected { GlassTone.AccentStrong } else { GlassTone.AccentRim })
-    } else {
-        view_glass_themed(vs.th, GlassTone.ChipRim)
-    }
-    view_glass_quad(
-        mut vs, tile, clip, 2, layer, tile.w * 0.5, RULE_W, 4.0, 0.018, 0.0,
-        view_faded(vs, fill), view_faded(vs, rim),
-        sheen: 0.30, corner: 0.20, gradient: 0.05,
-    )
-    let ov: u8 = if (layer & 4) != 0 { RUN_OV } else { 0 }
-    view_emit_icon(mut vs, tile.inset(4.0), clip, t.symbol, ICON_SF_SYMBOL | ov, 2, 12.0, RowSymbolTile.tint(t))
+    custom_emit_row_symbol_tile(mut vs, tile, t, clip, layer)
 }
 
 /// Root's scope pill at the head of the search row (`HEADER_INSET_X`, concentric `RADIUS_HEADER`);
@@ -318,13 +270,7 @@ priv fn view_emit_empty_state(mut vs: LauncherViewState, es: EmptyState, clip: u
     }
     if has_sym {
         let tile = ui.Rect { x: snap_half_pt((PANEL_W - EMPTY_TILE_SIZE) * 0.5), y, w: EMPTY_TILE_SIZE, h: EMPTY_TILE_SIZE }
-        view_glass_quad(
-            mut vs, tile, clip, 3, LAYER_BASE, RADIUS_INNER, RULE_W, 3.5, 0.010, 0.0,
-            view_faded(vs, view_glass_themed(vs.th, GlassTone.Control)),
-            view_faded(vs, view_glass_themed(vs.th, GlassTone.ControlRim)),
-            sheen: 0.55, corner: 0.18,
-        )
-        view_emit_icon(mut vs, tile.inset(10.0), clip, es.symbol, ICON_SF_SYMBOL, 1, 18.0, IconTint.Role { ink: Ink.Quiet, state: State.Selected })
+        custom_emit_empty_state_tile(mut vs, tile, clip, es.symbol)
         y = y + EMPTY_TILE_SIZE + 14.0
     }
     if has_head {
@@ -351,19 +297,7 @@ priv fn view_emit_empty_state(mut vs: LauncherViewState, es: EmptyState, clip: u
 /// primer and card headlines sit under one. `layer` 0 is the base pass, 4 the modal overlay.
 priv fn view_emit_jewel(mut vs: LauncherViewState, x: f32, y: f32, accent: Ink, symbol: str, layer: u32, clip: ui.Rect) {
     let tile = ui.Rect { x, y, w: 36.0, h: 36.0 }
-    view_glass_quad(
-        mut vs, tile, clip, 3, layer, 9.0, RULE_W, 5.0, 0.016, 0.0,
-        view_faded(vs, Theme.Light.accent_ink_row(vs.th.accent, accent, State.Rest).with_alpha(0.85)),
-        view_faded(vs, Theme.Dark.accent_ink_row(vs.th.accent, accent, State.Rest).with_alpha(0.50)),
-        sheen: 0.90, corner: 0.22, gradient: 0.016,
-    )
-    let glyph = Theme.Dark.accent_ink_row(vs.th.accent, accent, State.Selected)
-    let (off, len) = view_push_text(mut vs.text, symbol)
-    let ov: u8 = if (layer & 4) != 0 { RUN_OV } else { 0 }
-    encode_icon_run(
-        mut vs.icons, tile.inset(7.0), clip, off, len,
-        ICON_SF_SYMBOL | ov, 2, 19.0, glyph.r8(), glyph.g8(), glyph.b8(), view_fade_a8(glyph.a8(), vs.fade),
-    )
+    custom_emit_large_jewel(mut vs, tile, clip, accent, symbol, layer)
 }
 
 /// A permission primer's copy: the jewel's symbol, a headline, why Switchblade asks, and the button's label.

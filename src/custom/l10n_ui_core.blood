@@ -224,7 +224,7 @@ priv fn l10n_ui_core(raw: str) -> Option<str> {
         "Compact" => .Some("紧凑")
         "Expanded" => .Some("展开")
         "Panel" => .Some("面板形态")
-        "Size" => .Some("界面大小")
+        "Size" => .Some("大小")
         "Accent" => .Some("强调色")
         "Spring" => .Some("弹簧")
         "Instant" => .Some("瞬间")
