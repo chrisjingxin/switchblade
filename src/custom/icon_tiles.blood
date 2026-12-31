@@ -110,7 +110,7 @@ pub fn custom_icon_tile_style(hue: IconHue, mode: Theme, active: bool) -> IconTi
     }
 }
 
-/// Explicit semantic hue for every single one of Switchblade's 56 Settings rows (zero Graphite).
+/// Explicit semantic hue for every single one of Switchblade's 64 Settings rows (zero Graphite).
 @budget(max_heap_allocs: 0)
 pub fn custom_setting_row_hue(r: SettingRow) -> IconHue {
     match r {
@@ -142,7 +142,7 @@ pub fn custom_setting_row_hue(r: SettingRow) -> IconHue {
         .ClipRetention => IconHue.Amber
         .ClipMaxBytes => IconHue.Teal
         .ClipIgnoredApps | .ClipIgnoredPatterns => IconHue.Rose
-        .ClipIgnoreSecrets => IconHue.Emerald
+        .ClipIgnoreSecrets | .ClipEncrypt => IconHue.Emerald
         // Extensions
         .ExtensionsFolder => IconHue.Emerald
         // OpenCode
@@ -161,6 +161,11 @@ pub fn custom_setting_row_hue(r: SettingRow) -> IconHue {
         // Labs
         .LabsExpandMotion => IconHue.Iris
         .GlassKnobs => IconHue.Teal
+        // Nested group drill-in rows
+        .GroupWindowManagement | .GroupIndexing | .GroupGlassMotion => IconHue.Teal
+        .GroupPermissions => IconHue.Sapphire
+        .GroupUpdates => IconHue.Emerald
+        .GroupMore | .GroupLimits => IconHue.Iris
     }
 }
 
@@ -178,7 +183,7 @@ pub fn custom_icon_hue(symbol: str, fallback: Ink) -> IconHue {
         | "sb.keyboard" | "command" | "command.square" | "keyboard" | "keyboard.fill" | "keyboard.badge.eye"
         | "bolt.fill" | "bolt" | "capslock" | "capslock.fill" | "shift" | "hand.tap" | "globe.badge.chevron.backward"
         | "chevron.left.forwardslash.chevron.right" | "curlybraces" | "wand.and.stars" | "scissors"
-        | "moon.fill" | "arrow.up.and.down.circle" | "eye.slash.circle" => IconHue.Iris
+        | "moon.fill" | "arrow.up.and.down.circle" | "eye.slash.circle" | "ellipsis" => IconHue.Iris
 
         "sb.schedule" | "calendar" | "calendar.badge.plus" | "calendar.badge.clock" | "calendar.circle"
         | "calendar.badge.exclamationmark" | "bell.badge" | "bell.badge.fill" | "bell.slash.fill"
@@ -193,7 +198,7 @@ pub fn custom_icon_hue(symbol: str, fallback: Ink) -> IconHue {
         | "circle.lefthalf.filled" | "moon.stars" | "moon.stars.fill" | "camera" | "camera.fill" | "sb.camera" | "drop.fill"
         | "sb.quit" | "sb.uninstall" | "trash" | "trash.fill" | "power" | "power.circle.fill"
         | "rectangle.portrait.and.arrow.right" | "eject.fill" | "ladybug" | "touchid"
-        | "hand.raised.fill" | "hand.raised.slash" | "text.badge.xmark" | "rectangle.dashed.badge.record"
+        | "hand.raised" | "hand.raised.fill" | "hand.raised.slash" | "text.badge.xmark" | "rectangle.dashed.badge.record"
         | "eye.slash" | "eye.slash.fill" | "xmark.circle" | "xmark.circle.fill" => IconHue.Rose
 
         "sb.weather" | "cloud.sun" | "cloud.sun.fill" | "sun.max" | "sun.max.fill"

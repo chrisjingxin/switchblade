@@ -58,8 +58,9 @@ priv fn eht_spin_wasm() -> Vec<u8> {
     ptt_build_wasm([0x42, 0x01], [0x03, 0x40, 0x0c, 0x00, 0x0b, 0x41, 0x00], [0x41, 0x00], [])
 }
 
-/// Build a WASM plugin that tries to close the panel, read/write the clipboard, and open a URL,
-/// then records `"yes"` under KV key `"ran"`.
+/// Build a WASM plugin that tries to close the panel, read/write the clipboard, open a URL,
+/// send an HTTP request, read/write/delete secrets, and show a toast, then records `"yes"`
+/// under KV key `"ran"`.
 priv fn eht_restricted_wasm() -> Vec<u8> {
     let data: Vec<u8> = []
     let update_body: Vec<u8> = []
@@ -70,12 +71,29 @@ priv fn eht_restricted_wasm() -> Vec<u8> {
         ttl_ms: 0,
     })
     ptt_push_call(mut update_body, mut data, .ShellOpenUrl { url: "https://example.com" })
+    ptt_push_call(mut update_body, mut data, .HttpSend(plugin.HttpRequest { url: "https://example.com/ping" }))
+    ptt_push_call(mut update_body, mut data, .SecretGet { key: "tok" })
+    ptt_push_call(mut update_body, mut data, .SecretSet { key: "tok", value: "leaked" })
+    ptt_push_call(mut update_body, mut data, .SecretDelete { key: "tok" })
+    ptt_push_call(mut update_body, mut data, .NotifyToast { message: "spam" })
     ptt_push_call(mut update_body, mut data, .StoreCommit {
         ops: [plugin.StoreOp { key: "ran", value: .Some(std.bytes.of_str("yes")) }],
         expect_rev: .None,
     })
     ptt_push_i32(mut update_body, 0)
     ptt_build_wasm([0x42, 0x01], update_body, [0x41, 0x00], data)
+}
+
+priv layer ExtHookNoHttp: Http {
+    fn send(host: HostHandle, req_id: u64, spec: HttpSpec, body: [u8]) -> bool {
+        let _ = host; let _ = req_id; let _ = spec; let _ = body; assert false; false
+    }
+    fn cancel(host: HostHandle, req_id: u64) -> bool {
+        let _ = host; let _ = req_id; false
+    }
+    fn drain(host: HostHandle) -> Vec<HttpEvent> {
+        let _ = host; []
+    }
 }
 
 priv layer ExtHookWasm: Extensions {
@@ -251,9 +269,9 @@ test "plugin lifecycle hooks are opt-in, pair show and hide on one instance, and
     }
 }
 
-test "plugin lifecycle hooks strip clipboard/selection/open grants and ignore ClosePanel" {
+test "plugin lifecycle hooks strip passive grants and ignore ClosePanel" {
     provide { std.sys.Host, AppTest } {
-        provide { switchblade_host.DesktopHost, Store.Live, ExtHookWasm, std.sys.Clock.Fixed } {
+        provide { switchblade_host.DesktopHost, Store.Live, ExtHookWasm, ExtHookNoHttp, std.sys.Clock.Fixed } {
             let tmp = "${std.sys.temp_dir()}/sb-eht-priv-${std.sys.Process.pid()}"
             let _ = std.sys.Fs.remove_tree(tmp) ?? ()
             defer { let _ = std.sys.Fs.remove_tree(tmp) ?? () }
@@ -268,13 +286,17 @@ test "plugin lifecycle hooks strip clipboard/selection/open grants and ignore Cl
                 notify: true,
                 open_schemes: ["https://"],
                 selection: true,
+                sensitive: true,
+                memory_mb: 32,
             }
             let stripped = plugin_hook_grants(full)
+            assert stripped.http.is_empty()
             assert stripped.clipboard is .None
+            assert !stripped.secrets
+            assert !stripped.notify
             assert !stripped.selection
             assert stripped.open_schemes.is_empty()
-            assert stripped.store && stripped.secrets && stripped.notify
-            assert stripped.http == ["example.com"]
+            assert stripped.store && stripped.sensitive && stripped.memory_mb == 32
 
             let turn = plugin_hook_make_turn(5_000_000)
             assert turn.clipboard_text.is_empty() && turn.clipboard_html.is_empty()
@@ -288,16 +310,35 @@ test "plugin lifecycle hooks strip clipboard/selection/open grants and ignore Cl
             st.catalog.exts = ExtRegistry.new()
             st.catalog.exts.packs = [
                 eht_pack("restricted", "/wasm/restricted.wasm", ExtHooks { on_show: true, on_hide: true }, full),
+                eht_pack("restricted-hide", "/wasm/restricted.wasm", ExtHooks { on_show: false, on_hide: true }, full),
             ]
 
             app_summon(mut st, mut vs, host, 5_000_000)
             assert st.visible && st.panel.pending_show
+            assert st.overlay.toast.is_empty()
             assert eht_read_kv(home, "restricted", "ran") == .Some("yes")
+            assert Store.read_private_checked(plugin_secrets_path(home, "restricted")) is ConfigRead.Missing
             assert st.live.plugin_root.hook_plugins.len() == 1
-            assert st.live.plugin_root.hook_plugins[0].grants.clipboard is .None
+            let live_g = st.live.plugin_root.hook_plugins[0].grants
+            assert live_g.http.is_empty() && !live_g.secrets && !live_g.notify
+            assert live_g.clipboard is .None && !live_g.selection && live_g.open_schemes.is_empty()
+
+            // Sibling secret updates must not be synced into a live hook instance.
+            let leaked = plugin.host.PluginKv.new()
+            assert leaked.commit([plugin.StoreOp { key: "tok", value: .Some(std.bytes.of_str("secret")) }], .None) is .Ok
+            plugin_sync_live_kv(mut st, "restricted", 999, leaked, true)
+            if st.live.plugin_root.hook_plugins[0].inst is .Some(inst) {
+                assert inst.secrets_snapshot().get("tok") is .None
+            } else {
+                assert false
+            }
 
             app_hide(mut st, host)
             assert !st.visible && st.live.plugin_root.hook_plugins.is_empty()
+            assert st.overlay.toast.is_empty()
+            assert eht_read_kv(home, "restricted-hide", "ran") == .Some("yes")
+            assert Store.read_private_checked(plugin_secrets_path(home, "restricted")) is ConfigRead.Missing
+            assert Store.read_private_checked(plugin_secrets_path(home, "restricted-hide")) is ConfigRead.Missing
         }
     }
 }

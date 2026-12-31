@@ -425,3 +425,40 @@ test "Windows Search Files matches backslash, forward-slash, and Tab-completed p
     let other = SearchIndex.from_entries([su_walked("", "D:\\Work", "notes.txt", false, 1)])
     assert su_found_names(other, "D:\\Work\\notes.txt", Platform.Windows).contains("notes.txt")
 }
+
+test "Turkish capital dotted I folds to i across search views (#1439)" {
+    assert idx_lower("İstanbul.pdf") == "istanbul.pdf"
+    assert idx_lower("I\u{0307}stanbul.pdf") == "istanbul.pdf"
+    assert idx_lower("i\u{0307}stanbul.pdf") == "istanbul.pdf"
+    assert idx_lower("İzmir") == "izmir"
+    assert idx_lower("Élan") == "élan"
+
+    for (name, query) in [
+        ("Élan", "élan"),
+        ("Élan", "Élan"),
+        ("İstanbul", "istanbul"),
+        ("İstanbul", "İstanbul"),
+        ("I\u{0307}stanbul", "istanbul"),
+        ("İstanbul", "i\u{0307}stanbul"),
+    ] {
+        let terms = split_query_terms(query)
+        let fidx = SearchIndex.from_entries([su_walked("/home/alex", "/home/alex/Docs", "$name.pdf", false, 1)])
+        assert search_files_two_phase(fidx, terms, false, 0, 5).hits.len() > 0
+
+        assert contacts_filter([ContactEntry { id: "1", full_name: name.clone() }], query).len() > 0
+
+        let sc = ScheduleState.new()
+        sc.events = [ScheduleEvent { start_s: 1000, end_s: 2000, all_day: false, cal_name: "Work", title: name.clone(), location: "", url: "", notes: "", video_provider: VideoProvider.None, video_url: "" }]
+        ScheduleState.rebuild_rows(mut sc, query, 900, 0)
+        assert sc.rows.len() > 0
+
+        let links = merge_quicklinks_tsv("zz\t$name\thttps://example.com/x\n")
+        let ctx = RootQueryContext { now_s: 1795608000, tz_offset_s: 0, limit: 12 }
+        let rows = build_root_rows(CatalogIndex.demo(), SearchIndex.from_entries([]), builtin_commands(), [], links, [], [], [], UsageStore.new(), OverrideStore.new(), query, SearchScope.Root, ctx)
+        let found_ql = for r in rows { if r.title == name { break true } } else { false }
+        assert found_ql
+
+        let p = project_make_entry(ProjectEditorRef { id: "vscode", name: "VS Code" }, "/work/$name", "/work/$name", false)
+        assert project_score(p, terms).lexical_cb > 0
+    }
+}

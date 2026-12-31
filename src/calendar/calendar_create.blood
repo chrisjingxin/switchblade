@@ -403,15 +403,22 @@ priv fn cal_numeric_date(w: str, earliest: i64) -> CalDate {
         let date = dt_parse_iso_date(w) ?? return .Bad
         return .Hit { z: days_from_civil(date.year, date.month, date.day), n: 1 }
     }
-    if w.byte(first.end) != '/' { return .Miss }
+    let sep = w.byte(first.end)
+    if sep != '/' && sep != '.' && sep != '-' { return .Miss }
     let second = dt_parse_digits(w, first.end + 1) ?? return .Miss
     if first.digits > 2 || second.digits > 2 { return .Miss }
     let year = Option<i64>.None
     if second.end < w.len() {
-        if w.byte(second.end) != '/' { return .Miss }
-        let y = dt_whole_number(w[(second.end + 1)..w.len()]) ?? return .Miss
-        if y.digits != 4 { return .Miss }
-        year = .Some(y.value)
+        if w.byte(second.end) != sep { return .Miss }
+        // Dotted dates allow a trailing dot with no year ("19.3."); otherwise require a 4-digit
+        // year so version numbers like "2.1.3" and dash ranges stay in the title.
+        if !(sep == '.' && second.end + 1 == w.len()) {
+            let y = dt_whole_number(w[(second.end + 1)..w.len()]) ?? return .Miss
+            if y.digits != 4 { return .Miss }
+            year = .Some(y.value)
+        }
+    } else if sep != '/' {
+        return .Miss
     }
     let a = first.value.to_u64()
     let b = second.value.to_u64()

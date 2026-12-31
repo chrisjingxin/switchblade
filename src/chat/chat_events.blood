@@ -172,8 +172,19 @@ priv fn chat_sync_adopted_snapshot(mut st: ChatState, rows: Vec<OpenCodeSession>
 /// Only text-part changes request a full `chat_relayout`, so reasoning tokens never relayout.
 priv fn chat_apply_event_ex(mut st: ChatState, ev: OcEvent, now_ns: u64) -> (bool, bool) {
     match ev {
-        OcEvent.SessionLifecycle { sid, created } => {
-            if sid == ChatState.session_id(st) { st.session_created = created; (true, false) } else { (false, false) }
+        OcEvent.SessionLifecycle { sid, created, local_sid } => {
+            let cur = ChatState.session_id(st)
+            if created && local_sid.len() > 0 && local_sid == cur && st.adopted_sid.len() == 0 {
+                st.server_sid = sid.clone()
+                st.session_created = true
+                (true, false)
+            } else if sid == cur {
+                st.session_created = created
+                if !created && st.server_sid == sid { st.server_sid = "" }
+                (true, false)
+            } else {
+                (false, false)
+            }
         }
         OcEvent.SessionSnapshot { rows, .. } => (chat_sync_adopted_snapshot(mut st, rows), false)
         OcEvent.LiveStatus { live } => {
@@ -273,7 +284,9 @@ priv fn chat_apply_event_ex(mut st: ChatState, ev: OcEvent, now_ns: u64) -> (boo
             st.last_activity_ns = now_ns
             (true, false)
         }
-        OcEvent.Graduated { .. } | OcEvent.GraduateFailed { .. } | OcEvent.GenerateResult { .. } => (false, false)
+        OcEvent.Graduated { .. } | OcEvent.GraduateFailed { .. } | OcEvent.PermReplied { .. }
+        | OcEvent.PermReplyFailed { .. } | OcEvent.Interrupted { .. } | OcEvent.InterruptFailed { .. }
+        | OcEvent.GenerateResult { .. } => (false, false)
     }
 }
 

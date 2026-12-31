@@ -343,9 +343,13 @@ test "Reload Library keeps the selected GIF in range after files are removed" {
         assert st.selected == 1
         assert st.live.gif.items[st.live.gif.hits[1]].path == "$lib/zeta.gif"
 
+        app_handle_key(mut st, mut vs, host, 'r', MOD_CMD, 150)
+        assert st.overlay.toast == "2 GIFs"
+
         std.sys.Fs.rename("$lib/alpha.gif", "$lib/alpha.bak")?
         app_handle_key(mut st, mut vs, host, 'r', MOD_CMD, 200)
         assert st.live.gif.hits.len() == 1 && st.selected == 0
+        assert st.overlay.toast == "1 GIF"
         assert build_gif_actions(st)[0].title == "Paste GIF"
         app_handle_key(mut st, mut vs, host, KEY_RETURN, MOD_CMD, 300)
         assert st.overlay.toast == "Copied zeta"
@@ -353,6 +357,7 @@ test "Reload Library keeps the selected GIF in range after files are removed" {
         std.sys.Fs.rename("$lib/zeta.gif", "$lib/zeta.bak")?
         app_handle_key(mut st, mut vs, host, 'r', MOD_CMD, 400)
         assert st.live.gif.hits.len() == 0 && st.selected == 0
+        assert st.overlay.toast == "0 GIFs"
         assert build_gif_actions(st)[0].title == "Reload Library"
     }
 }

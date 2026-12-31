@@ -1,6 +1,7 @@
 // Synthetic cards + in-memory image slots only. Never instantiate CNContactStore.
 // clang -fobjc-arc -Wall -Wextra -Werror -Ilibs/ui/mac -framework Cocoa -framework Contacts -framework ImageIO tests/contacts_mac.m -o .build/test-contacts && .build/test-contacts
 #import "../libs/switchblade_host/mac/contacts_mac.m"
+#include "../libs/switchblade_host/mac/clip_blob_mem.c"
 #import "../libs/switchblade_host/mac/thumb_mac.m"
 #include <assert.h>
 
@@ -133,10 +134,39 @@ static void snapshots(void) {
     assert(releases == 2);
 }
 
+static void truncation(void) {
+    assert([kContactsTruncRow lengthOfBytesUsingEncoding:NSUTF8StringEncoding] == kContactsTruncBytes);
+    NSString *row = @"C\tid1\tAda\tAda\t\t\t\t\t0\t0\t0\t\t0\n";
+    NSUInteger rowBytes = [row lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+
+    // Card-count cap sets truncated and leaves room for TRUNCATED\t1 after STATUS.
+    NSMutableString *out = [NSMutableString stringWithString:@"STATUS\tok\n"];
+    NSUInteger header = out.length, bytes = header, count = 0;
+    BOOL trunc = NO;
+    assert(contacts_append_block(out, &bytes, &count, 1, 1024, row, &trunc) && !trunc && count == 1);
+    assert(!contacts_append_block(out, &bytes, &count, 1, 1024, row, &trunc) && trunc && count == 1);
+    [out insertString:kContactsTruncRow atIndex:header];
+    assert([out hasPrefix:@"STATUS\tok\nTRUNCATED\t1\nC\tid1\t"]);
+
+    // Byte cap reserves kContactsTruncBytes plus NUL so inserting the marker never overflows.
+    NSUInteger exactCap = header + rowBytes + kContactsTruncBytes + 1;
+    out = [NSMutableString stringWithString:@"STATUS\tok\n"];
+    bytes = header; count = 0; trunc = NO;
+    assert(contacts_append_block(out, &bytes, &count, 10, exactCap, row, &trunc) && !trunc && count == 1);
+    assert(!contacts_append_block(out, &bytes, &count, 10, exactCap, row, &trunc) && trunc && count == 1);
+    [out insertString:kContactsTruncRow atIndex:header];
+    assert([out lengthOfBytesUsingEncoding:NSUTF8StringEncoding] == exactCap - 1);
+
+    out = [NSMutableString stringWithString:@"STATUS\tok\n"];
+    bytes = header; count = 0; trunc = NO;
+    assert(!contacts_append_block(out, &bytes, &count, 10, exactCap - 1, row, &trunc) && trunc && count == 0);
+}
+
 int main(void) {
     @autoreleasepool {
         cards();
         snapshots();
-        puts("Contacts: synthetic filtering, identity, thumbnail reuse, revocation and late uploads PASS");
+        truncation();
+        puts("Contacts: synthetic filtering, identity, thumbnail reuse, revocation, late uploads and truncation PASS");
     }
 }

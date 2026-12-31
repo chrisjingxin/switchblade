@@ -124,6 +124,7 @@ priv fn l10n_cmd_entry(slug: str) -> Option<CmdL10n> {
         "cmd:window_restore" => .Some(CmdL10n { title: "还原窗口", subtitle: "恢复当前窗口上一个位置与大小", kws: "窗口 还原 撤销 huanyuan hy" })
         "cmd:window_next_display" => .Some(CmdL10n { title: "移至下一显示器", subtitle: "将当前窗口移动到下一个屏幕", kws: "窗口 下一显示器 外接屏 副屏 xiayixianshiqi xyxsq" })
         "cmd:window_previous_display" => .Some(CmdL10n { title: "移至上一显示器", subtitle: "将当前窗口移动到上一个屏幕", kws: "窗口 上一显示器 屏幕 shangyixianshiqi syxsq" })
+        "cmd:window_display_below" => .Some(CmdL10n { title: "移至下方显示器", subtitle: "将当前窗口移动到下方屏幕", kws: "窗口 下方显示器 下一个屏幕 外接屏 副屏 xiafangxianshiqi xfxsq" })
         "cmd:window_make_larger" => .Some(CmdL10n { title: "放大窗口", subtitle: "对称增大当前窗口尺寸", kws: "窗口 放大 变大 fangda fd" })
         "cmd:window_make_smaller" => .Some(CmdL10n { title: "缩小窗口", subtitle: "对称减小当前窗口尺寸", kws: "窗口 缩小 变小 suoxiao sx" })
         "cmd:window_move_up" => .Some(CmdL10n { title: "向上微移窗口", subtitle: "将当前窗口向上移动一点", kws: "窗口 上移 向上移动 shangyi sy" })

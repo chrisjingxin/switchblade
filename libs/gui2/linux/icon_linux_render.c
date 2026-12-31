@@ -548,6 +548,11 @@ void sb_icon_draw_sf_symbol(cairo_t *cr, const char *name, uint32_t px_w, uint32
         cairo_move_to(cr, 4.5, 17.5); cairo_line_to(cr, 7.4, 16.0);
         cairo_move_to(cr, 19.5, 17.5); cairo_line_to(cr, 16.6, 16.0);
         cairo_stroke(cr);
+    } else if (sym_eq(name, "ellipsis") || sym_has(name, "ellipsis.")) {
+        double r = (weight >= 2u) ? 1.85 : ((weight == 1u) ? 1.65 : 1.5);
+        cairo_arc(cr, 6.0, 12.0, r, 0, 2.0 * pi); cairo_fill(cr);
+        cairo_arc(cr, 12.0, 12.0, r, 0, 2.0 * pi); cairo_fill(cr);
+        cairo_arc(cr, 18.0, 12.0, r, 0, 2.0 * pi); cairo_fill(cr);
     } else {
         // Clean rounded diamond fallback for any unmapped symbol
         sb_icon_cairo_rrect(cr, 5.5, 5.5, 13.0, 13.0, 3.5); cairo_stroke(cr);

@@ -352,7 +352,7 @@ test "QuicklinkEditorState handles inline field cycling, typing, backspace, and 
     assert ed.keyword == "lin"
     QuicklinkEditorState.step_field(mut ed, false)
     assert ed.active_field == QuicklinkField.Name
-    QuicklinkEditorState.backspace(mut ed, KeyMods {})
+    QuicklinkEditorState.backspace(mut ed, KeyMods {}, Platform.MacOS)
     assert ed.name == "Issue"
     QuicklinkEditorState.step_field(mut ed, false)
     assert ed.active_field == QuicklinkField.Url
@@ -518,5 +518,65 @@ test "quicklinks_normalize_url prefixes bare hosts containing a URL in path, que
     ] {
         assert quicklinks_normalize_url(bad) == bad
         assert quicklink_validate(QuicklinkInput { keyword: "zz", name: "Bad", url: bad.clone(), symbol: "globe", app: "" }) == QUICKLINK_INVALID_TARGET_ERR
+    }
+}
+
+test "quicklink custom action label replaces Search wording, round-trips TSV, and edits cleanly (#1095)" {
+    let raw = "t3\tNew T3 Code Thread\tt3code://new?prompt={query}\tbubble.left\t\tNew T3 Code Thread\nask\tAsk Docs\thttps://docs.example.com/?q={query}\tbook\tSafari\tAsk about {query}\nleg\tLegacy\thttps://legacy.example.com/?q={query}\tglobe\n"
+    let links = merge_quicklinks_tsv(raw)
+    let t3_i = quicklink_find_idx(links, "t3") ?? 0
+    let ask_i = quicklink_find_idx(links, "ask") ?? 0
+    let leg_i = quicklink_find_idx(links, "leg") ?? 0
+    assert links[t3_i].app == "" && links[t3_i].label == "New T3 Code Thread"
+    assert links[ask_i].app == "Safari" && links[ask_i].label == "Ask about {query}"
+    assert links[leg_i].app == "" && links[leg_i].label == ""
+
+    // Blank query keeps the bare name; non-empty uses the custom label or {query} template.
+    assert quicklink_search_title(links[t3_i], "   ") == "New T3 Code Thread"
+    assert quicklink_search_title(links[t3_i], "Explain recursion") == "New T3 Code Thread \"Explain recursion\""
+    assert quicklink_search_title(links[ask_i], "  borrowing ") == "Ask about borrowing"
+    assert quicklink_search_title(links[leg_i], "borrowing") == "Search Legacy for \"borrowing\""
+
+    // Both prefix match and fallback match use the custom label; fallback shows Quicklink, not Search Web.
+    assert match_quicklink_prefix(links, "t3 Explain recursion") is .Some(pm) && pm.title == "New T3 Code Thread \"Explain recursion\"" && pm.custom_label
+    let fb = quicklink_fallback_match(links, "t3", "Explain recursion")
+    assert fb is .Some(fm) && fm.title == "New T3 Code Thread \"Explain recursion\"" && row_from_quicklink_match(fm, 1).kind_label == "Quicklink"
+    let fb_leg = quicklink_fallback_match(links, "leg", "Explain recursion")
+    assert fb_leg is .Some(lm) && lm.title == "Search Legacy for \"Explain recursion\"" && row_from_quicklink_match(lm, 1).kind_label == "Search Web"
+
+    // TSV encoding omits the 6th column when empty and preserves an empty app column when label is set.
+    let enc = quicklinks_encode_tsv(links)
+    assert enc.contains("t3\tNew T3 Code Thread\tt3code://new?prompt={query}\tbubble.left\t\tNew T3 Code Thread\n")
+    assert enc.contains("ask\tAsk Docs\thttps://docs.example.com/?q={query}\tbook\tSafari\tAsk about {query}\n")
+    assert enc.contains("leg\tLegacy\thttps://legacy.example.com/?q={query}\tglobe\n")
+    assert merge_quicklinks_tsv(enc) == links
+
+    // Label-only edit updates quicklinks_changed_tsv and summon_quicklinks_hash.
+    let (edited, err) = quicklinks_upsert(links, "t3", QuicklinkInput { keyword: "t3", name: "New T3 Code Thread", url: "t3code://new?prompt={query}", symbol: "bubble.left", app: "", label: "Draft\tThread" })
+    assert err == ""
+    assert summon_quicklinks_hash(edited) != summon_quicklinks_hash(links)
+    let patched = quicklinks_changed_tsv(raw, links, edited)
+    let reloaded = merge_quicklinks_tsv(patched)
+    assert reloaded == edited
+    let rt3 = quicklink_find_idx(reloaded, "t3") ?? 0
+    assert reloaded[rt3].label == "Draft Thread"
+
+    // Editor loads, hit-tests, edits, and saves the Action Label field.
+    let lr = ql_editor_field_rect(QuicklinkField.Label)
+    assert hit_test_ql_editor_field(lr.x + 4.0, lr.y + 4.0) is .Some(QuicklinkField.Label)
+    provide { std.sys.Host, std.os.Libc, AppTest } {
+        let host = HostHandle { raw: 0 }
+        let vs = LauncherViewState.new()
+        let st = test_launcher(ViewMode.Quicklinks, true)
+        st.catalog.quicklinks = links.clone()
+        QuicklinkEditorState.open_edit(mut st.overlay.ql_editor, links[t3_i])
+        assert st.overlay.ql_editor.label == "New T3 Code Thread"
+        QuicklinkEditorState.focus_field(mut st.overlay.ql_editor, QuicklinkField.Label)
+        QuicklinkEditorState.select_all(mut st.overlay.ql_editor)
+        QuicklinkEditorState.insert_text(mut st.overlay.ql_editor, "Start Thread")
+        app_handle_key(mut st, mut vs, host, KEY_RETURN, 0, 100)
+        assert !st.overlay.ql_editor.editing
+        let si = quicklink_find_idx(st.catalog.quicklinks, "t3") ?? 0
+        assert st.catalog.quicklinks[si].label == "Start Thread"
     }
 }

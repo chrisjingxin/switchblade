@@ -60,7 +60,7 @@ test "localized built-in commands support Chinese, Pinyin, and English search" {
 }
 
 test "Settings localization, Language row, and trilingual filtering" {
-    assert SettingRow.Language.section() == SettingsSection.General
+    assert SettingRow.Language.section() == SettingsSection.Appearance
     assert l10n_setting_section_title(SettingsSection.General, UiLang.ZhCN) == "通用"
     assert l10n_setting_section_title(SettingsSection.Appearance, UiLang.ZhCN) == "外观"
     assert l10n_setting_row_title(SettingRow.Language, Platform.MacOS, UiLang.ZhCN) == "语言"
@@ -172,4 +172,43 @@ test "Widgets and Weather static and dynamic translations" {
     assert l10n_weather_city(UiLang.ZhCN, "San Francisco") == "旧金山"
     assert l10n_weather_city(UiLang.En, "Chengdu") == "Chengdu"
     assert l10n_weather_city(UiLang.ZhCN, "Smallville") == "Smallville"
+}
+
+test "v0.1.24 nested Settings groups, ClipEncrypt, and Display Below localization" {
+    assert l10n_setting_row_title(SettingRow.ClipEncrypt, Platform.MacOS, UiLang.ZhCN) == "加密剪贴板历史"
+    assert l10n_setting_row_title(SettingRow.GroupWindowManagement, Platform.MacOS, UiLang.ZhCN) == "窗口管理"
+    assert l10n_setting_row_title(SettingRow.GroupPermissions, Platform.MacOS, UiLang.ZhCN) == "权限"
+    assert l10n_setting_row_title(SettingRow.GroupUpdates, Platform.MacOS, UiLang.ZhCN) == "更新与反馈"
+    assert l10n_setting_row_title(SettingRow.GroupMore, Platform.MacOS, UiLang.ZhCN) == "更多"
+    assert l10n_setting_row_title(SettingRow.GroupIndexing, Platform.MacOS, UiLang.ZhCN) == "索引与结果"
+    assert l10n_setting_row_title(SettingRow.GroupLimits, Platform.MacOS, UiLang.ZhCN) == "限制与忽略规则"
+    assert l10n_setting_row_title(SettingRow.GroupGlassMotion, Platform.MacOS, UiLang.ZhCN) == "玻璃与动效"
+
+    assert std.text.contains(l10n_setting_row_keywords(SettingRow.ClipEncrypt), "jiami")
+    assert std.text.contains(l10n_setting_row_keywords(SettingRow.GroupWindowManagement), "ckgl")
+    assert std.text.contains(l10n_setting_row_keywords(SettingRow.GroupPermissions), "qx")
+    assert std.text.contains(l10n_setting_row_keywords(SettingRow.GroupUpdates), "gxyfk")
+    assert std.text.contains(l10n_setting_row_keywords(SettingRow.GroupMore), "gd")
+    assert std.text.contains(l10n_setting_row_keywords(SettingRow.GroupIndexing), "syyjg")
+    assert std.text.contains(l10n_setting_row_keywords(SettingRow.GroupLimits), "xzyhl")
+    assert std.text.contains(l10n_setting_row_keywords(SettingRow.GroupGlassMotion), "blydx")
+
+    let cmds = builtin_commands_for(Platform.MacOS)
+    l10n_localize_commands(mut cmds, UiLang.ZhCN)
+    let found_below = false
+    for c in cmds {
+        if c.slug == "cmd:window_display_below" {
+            assert c.title == "移至下方显示器"
+            found_below = true
+        }
+    }
+    assert found_below
+
+    assert l10n_ui_text(UiLang.ZhCN, "0 pt gaps") == "0 pt 间距"
+    assert l10n_ui_text(UiLang.ZhCN, "4 of 4 granted") == "已授权 4/4 项"
+    assert l10n_ui_text(UiLang.ZhCN, "2,000 items, 512 MB") == "2,000 项，512 MB"
+    assert l10n_ui_text(UiLang.ZhCN, "2,000 items, Unlimited") == "2,000 项，无限制"
+    assert l10n_ui_text(UiLang.ZhCN, "Dock, currency, emoji, import") == "程序坞、货币、表情与导入"
+    assert l10n_ui_text(UiLang.ZhCN, "Clipboard encryption on") == "剪贴板加密已开启"
+    assert l10n_ui_text(UiLang.ZhCN, "Clipboard encryption off") == "剪贴板加密已关闭"
 }

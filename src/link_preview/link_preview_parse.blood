@@ -83,7 +83,7 @@ priv fn lp_trim_clean(s: str) -> str {
 priv fn lp_format_k(v: i64) -> str {
     let n = if v < 0 { 0 } else { v }
     let out: str = ""
-    if n >= 1_000_000 {
+    if n >= 999_950 {
         std.text.push_f64(mut out, n.to_f64() / 1_000_000.0, 1)
         out.push("M")
     } else if n >= 1_000 {

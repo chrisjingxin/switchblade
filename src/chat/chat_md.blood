@@ -297,12 +297,41 @@ priv fn cx_put_word(mut cx: ChatLayoutCx, word: str, style: ChatRunStyle) {
     }
 }
 
+/// True when the scalar at `text[i]` is a CJK ideograph, kana, or CJK/fullwidth punctuation
+/// character that may break a line without surrounding spaces (UAX #14). Hangul is excluded so
+/// Korean keeps wrapping on spaces.
+@budget(max_heap_allocs: 0)
+priv fn chat_is_cjk_break(text: str, i: u64, n: u64) -> bool {
+    if text.byte(i) < 0xE0 { return false }
+    let cp: u32 = std.text.decode_char_bounded(text, i, n).c
+    (cp >= 0x2E80 && cp <= 0x312F)
+        || (cp >= 0x31A0 && cp <= 0x31BF)
+        || (cp >= 0x31F0 && cp <= 0x31FF)
+        || (cp >= 0x3400 && cp <= 0x4DBF)
+        || (cp >= 0x4E00 && cp <= 0x9FFF)
+        || (cp >= 0xF900 && cp <= 0xFAFF)
+        || (cp >= 0xFF01 && cp <= 0xFF9F)
+        || (cp >= 0x20000 && cp <= 0x3FFFF)
+}
+
+@budget(max_heap_allocs: 0)
+priv fn chat_next_scalar(s: str, at: u64) -> u64 {
+    let step: u64 = std.text.scalar_len(s.byte(at))
+    if step == 0 || at + step > s.len() { at + 1 } else { at + step }
+}
+
 priv fn cx_put_text(mut cx: ChatLayoutCx, text: str, style: ChatRunStyle) {
     let n: u64 = text.len()
     let i: u64 = 0
     while i < n {
         let start: u64 = i
-        while i < n && text.byte(i) != ' ' { i = i + 1 }
+        if !style.chip && chat_is_cjk_break(text, i, n) {
+            i = chat_next_scalar(text, i)
+        } else {
+            while i < n && text.byte(i) != ' ' && (style.chip || !chat_is_cjk_break(text, i, n)) {
+                i = chat_next_scalar(text, i)
+            }
+        }
         while i < n && text.byte(i) == ' ' { i = i + 1 }
         cx_put_word(mut cx, text[start..i].clone(), style)
     }

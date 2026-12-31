@@ -578,7 +578,6 @@ priv fn app_plugin_on_http(
     if instance_id == 0 { return () }
     if st.live.plugin.instance_id != instance_id {
         app_plugin_root_on_http(mut st, host, instance_id, plugin_req_id, ev, now_ns)
-        app_plugin_hooks_on_http(mut st, host, instance_id, plugin_req_id, ev, now_ns)
         return ()
     }
     let is_terminal = !(ev.kind is HttpEventKind.Headers || ev.kind is HttpEventKind.Chunk)

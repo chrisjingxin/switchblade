@@ -55,6 +55,32 @@ size_t   os_lin_sysmon_net_from(const char *proc_net_dev, const char *sys_net_ro
 uint32_t os_lin_proc_cpu_x10_from(const char *proc_root, uint64_t pid, uint64_t now_ns);
 uint32_t os_lin_proc_cpu_x10(uint64_t pid, uint64_t now_ns);
 bool     os_lin_active_app(char *id_out, size_t id_sz, char *name_out, size_t name_sz);
+
+static inline bool os_lin_desktop_has_cosmic(const char *list) {
+    if (!list || !list[0]) return false;
+    const char *p = list;
+    for (;;) {
+        const char *colon = strchr(p, ':');
+        const char *s = p;
+        const char *e = colon ? colon : p + strlen(p);
+        while (s < e && (*s == ' ' || *s == '\t')) s++;
+        while (e > s && (e[-1] == ' ' || e[-1] == '\t')) e--;
+        if ((size_t)(e - s) == 6u && strncasecmp(s, "cosmic", 6u) == 0) return true;
+        if (!colon) break;
+        p = colon + 1;
+    }
+    return false;
+}
+
+// Match COSMIC from XDG_CURRENT_DESKTOP, falling back to XDG_SESSION_DESKTOP only when
+// XDG_CURRENT_DESKTOP is unset or empty so a nested compositor keeps its own identity.
+static inline bool os_lin_is_cosmic_desktop(void) {
+    const char *cur = getenv("XDG_CURRENT_DESKTOP");
+    if (cur && cur[0] != '\0') return os_lin_desktop_has_cosmic(cur);
+    return os_lin_desktop_has_cosmic(getenv("XDG_SESSION_DESKTOP"));
+}
+int      os_lin_clip_watch_prepare(int *io_timeout_ms);
+bool     os_lin_clip_watch_finish(short revents);
 void     switchblade_http_shutdown(uint64_t host);
 
 // Shared .desktop Exec= parsing and /proc running-app + listening-port helpers (os_linux_apps.c / os_linux_procs.c).

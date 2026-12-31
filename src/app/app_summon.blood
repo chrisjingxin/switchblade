@@ -89,6 +89,7 @@ priv fn summon_quicklinks_hash(links: Vec<Quicklink>) -> u64 {
         h = summon_hash_str(h, links[i].url)
         h = summon_hash_str(h, links[i].symbol)
         h = summon_hash_str(h, links[i].app)
+        h = summon_hash_str(h, links[i].label)
     }
     h
 }
@@ -136,7 +137,7 @@ pub fn SummonFingerprint.capture(st: LauncherState) -> SummonFingerprint {
     let running_apps: Vec<bool> = Vec.with_capacity(st.catalog.cat.apps.len())
     for a in st.catalog.cat.apps { running_apps.push(a.is_running) }
     let abuf = std.bytes.Bytes.with_capacity(256)
-    abuf.push_str("${st.live.audio.volume_pct}:${st.live.audio.muted}:${st.live.audio.has_volume}")
+    abuf.push_str("${st.live.audio.volume_pct}:${st.live.audio.muted}:${st.live.audio.has_volume}:${st.live.audio.error}")
     for d in st.live.audio.devices {
         abuf.push_str("|${d.id.raw}:${d.direction is AudioDirection.Output}:${d.is_default}:${d.dup_ordinal}:")
         summon_push_lp(mut abuf, d.name)
@@ -195,7 +196,7 @@ priv fn app_post_summon_refresh(mut st: LauncherState, mut vs: LauncherViewState
     app_reload_user_config(mut st, host)
     let theme_changed = st.panel.custom_theme != prev_theme
     if theme_changed {
-        app_sync_glass(st, host)
+        app_sync_glass(mut st, host)
     }
     app_reload_extensions(mut st, host)
     settings_restore_hotkey_selection(mut st, selected_key)

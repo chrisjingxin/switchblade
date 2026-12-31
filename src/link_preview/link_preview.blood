@@ -64,6 +64,8 @@ pub struct LinkPreview {
     pub thumb_path: str = ""
     pub avatar_path: str = ""
     pub fetched_at_s: i64 = 0
+    /// Epoch seconds of the last failed background refresh of a Ready preview (in-memory backoff).
+    pub refresh_failed_at_s: i64 = 0
 }
 
 

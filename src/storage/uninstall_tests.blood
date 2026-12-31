@@ -38,6 +38,13 @@ test "app_path_is_protected_for_uninstall blocks /System, /usr, non-apps, and Sw
     assert app_path_is_protected_for_uninstall("/Applications/Switchblade.app", "Switchblade")
     assert app_path_is_protected_for_uninstall("/usr/local/bin/tool", "tool")
     assert app_path_is_protected_for_uninstall("", "Empty")
+    assert !app_path_is_protected_for_uninstall("/Applications/Xcode.app", "Xcode")
+    assert app_path_is_protected_for_uninstall("/Applications/Xcode.app/Contents/Applications/DeviceHub.app", "DeviceHub")
+    assert app_path_is_protected_for_uninstall("/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app", "Simulator")
+    assert app_path_is_protected_for_uninstall("/Users/demo/Applications/Xcode-beta.app/Contents/Applications/Instruments.app", "Instruments")
+    assert !app_path_is_protected_for_uninstall("/Applications/foo.apple/Bar.app", "Bar")
+    assert app_path_is_protected_for_uninstall("/Applications/foo.apple", "foo")
+    assert app_path_is_protected_for_uninstall("/Applications/.app", "Dot")
 }
 
 test "uninstall matches tickets, preserves sizes and selects only reviewed indices" {

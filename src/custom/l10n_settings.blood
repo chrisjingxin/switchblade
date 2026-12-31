@@ -12,9 +12,6 @@ pub fn l10n_setting_section_title(s: SettingsSection, lang: UiLang) -> str {
         .Clipboard => "剪贴板"
         .Extensions => "扩展"
         .OpenCode => "OpenCode"
-        .Permissions => "权限"
-        .Updates => "更新"
-        .Labs => "实验室"
     }
 }
 
@@ -56,6 +53,7 @@ pub fn l10n_setting_row_title(r: SettingRow, platform: Platform, lang: UiLang) -
         .ClipIgnoredApps => "忽略的应用"
         .ClipIgnoredPatterns => "忽略的规则"
         .ClipIgnoreSecrets => "忽略 API 密钥与敏感信息"
+        .ClipEncrypt => "加密剪贴板历史"
         .LinkPreviews => "链接预览"
         .ClipInSearch => "在搜索中显示剪贴板"
         .FilesInSearch => "在搜索中显示文件"
@@ -78,6 +76,13 @@ pub fn l10n_setting_row_title(r: SettingRow, platform: Platform, lang: UiLang) -
         .LabsExpandMotion => "展开动效"
         .LabsHideRowTypes => "隐藏行类型标签"
         .LabsInlineGhost => "行内自动补全"
+        .GroupWindowManagement => "窗口管理"
+        .GroupPermissions => "权限"
+        .GroupUpdates => "更新与反馈"
+        .GroupMore => "更多"
+        .GroupIndexing => "索引与结果"
+        .GroupLimits => "限制与忽略规则"
+        .GroupGlassMotion => "玻璃与动效"
     }
 }
 
@@ -118,6 +123,7 @@ pub fn l10n_setting_row_keywords(r: SettingRow) -> str {
         .ClipIgnoredApps => "忽略的应用 排除应用 黑名单 huluedeyingyong hldyy paichu pc"
         .ClipIgnoredPatterns => "忽略的规则 排除规则 正则 通配符 huluedeguize hldgz"
         .ClipIgnoreSecrets => "忽略密钥 敏感信息 api密钥 隐私 huluegongyao secret"
+        .ClipEncrypt => "加密 剪贴板加密 静态加密 隐私 安全 jiami jm jiantiebanjiami"
         .LinkPreviews => "链接预览 卡片 预览 lianjieyulan ljyl yulan yl"
         .ClipInSearch => "搜索中显示剪贴板 剪贴板搜索 sousuojiantieban"
         .FilesInSearch => "搜索中显示文件 文件搜索 wenjiansousuo wjss"
@@ -140,6 +146,13 @@ pub fn l10n_setting_row_keywords(r: SettingRow) -> str {
         .LabsExpandMotion => "展开动效 动画 弹簧 实验室 zhankaidongxiao zkdx donghua dh"
         .LabsHideRowTypes => "隐藏行类型 类型标签 极简 yincanghangleixing ychlx"
         .LabsInlineGhost => "行内自动补全 幽灵补全 自动补全 zidongbuquan zdbq buquan bq"
+        .GroupWindowManagement => "窗口管理 窗口 分屏 间距 chuangkouguanli ckgl"
+        .GroupPermissions => "权限 隐私 授权 quanxian qx yinsi ys"
+        .GroupUpdates => "更新与反馈 更新 升级 反馈 gengxinyufankui gxyfk gengxin gx fankui fk"
+        .GroupMore => "更多 其他 货币 表情 导入 gengduo gd qita qt"
+        .GroupIndexing => "索引与结果 索引 文件夹 搜索 suoyinyujieguo syyjg suoyin sy"
+        .GroupLimits => "限制与忽略规则 限制 容量 忽略 加密 xianzhiyuhulue xzyhl xianzhi xz"
+        .GroupGlassMotion => "玻璃与动效 玻璃 动效 动画 实验室 boliyudongxiao blydx boli bl dongxiao dx"
     }
 }
 

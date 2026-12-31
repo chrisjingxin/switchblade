@@ -6,6 +6,7 @@
 #include "os_linux_clip_watch.h"
 #include "os_linux_paste.h"
 #include "wl_clip_offer.h"
+#include "clip_blob_mem.h"
 
 // ============================================================================
 // Clipboard (wl-clipboard -> xclip -> xsel) + PNG image clipboard + auto paste-back
@@ -74,86 +75,10 @@ static ClipTypesSnap linux_clipboard_inspect(ClipBackend be) {
     return snap;
 }
 
-// Spawn clipboard selection owner (wl-copy / xclip -i / xsel -ib) with stdout/stderr -> /dev/null
-// (eliminating the classic xclip stdout-open deadlock) and a bounded non-blocking stdin feed.
-// Single fork: all three tools fork their own background server and exit 0 in the parent only
-// after claiming the selection, so tracking `child` directly lets callers wait for ownership and
-// reap cleanly. When `out_pid` is non-NULL, ownership of waiting/reaping `child` transfers to the
-// caller (used by paste-back so the UI thread never blocks); otherwise this waits up to
-// OS_LIN_CLIP_WAIT_TIMEOUT_MS and returns true only on exit status 0.
 static bool linux_write_clipboard_argv(char *const argv[], const uint8_t *data, size_t len,
                                        int timeout_ms, pid_t *out_pid) {
-    if (out_pid) *out_pid = -1;
     g_clip_snap.until_ns = 0;
-    if (!argv || !argv[0]) return false;
-    int in_pfd[2];
-    if (pipe2(in_pfd, O_CLOEXEC) != 0) return false;
-
-    pid_t child = fork();
-    if (child < 0) {
-        close(in_pfd[0]);
-        close(in_pfd[1]);
-        return false;
-    }
-    if (child == 0) {
-        close(in_pfd[1]);
-        signal(SIGCHLD, SIG_DFL);
-        signal(SIGPIPE, SIG_DFL);
-        (void)setsid();
-        if (in_pfd[0] != STDIN_FILENO) {
-            if (dup2(in_pfd[0], STDIN_FILENO) < 0) _exit(127);
-            close(in_pfd[0]);
-        } else {
-            (void)fcntl(STDIN_FILENO, F_SETFD, 0);
-        }
-        int dn = open("/dev/null", O_WRONLY);
-        if (dn >= 0) {
-            (void)dup2(dn, STDOUT_FILENO);
-            (void)dup2(dn, STDERR_FILENO);
-            if (dn > STDERR_FILENO) close(dn);
-        }
-        unsetenv("ARGV0");
-        execvp(argv[0], argv);
-        _exit(127);
-    }
-
-    close(in_pfd[0]);
-    (void)fcntl(in_pfd[1], F_SETFL, O_NONBLOCK);
-    uint64_t deadline_ns = os_lin_mono_ns() + (uint64_t)timeout_ms * 1000000uLL;
-    size_t off = 0;
-    bool ok = true;
-    while (data && off < len) {
-        size_t step = (len - off > 16384u) ? 16384u : (len - off);
-        ssize_t w = write(in_pfd[1], data + off, step);
-        if (w > 0) {
-            off += (size_t)w;
-            continue;
-        }
-        if (w < 0 && errno == EINTR) continue;
-        if (w < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-            uint64_t now = os_lin_mono_ns();
-            if (now >= deadline_ns) { ok = false; break; }
-            int rem_ms = (int)((deadline_ns - now + 999999uLL) / 1000000uLL);
-            struct pollfd pfd = { .fd = in_pfd[1], .events = POLLOUT };
-            int r = poll(&pfd, 1, rem_ms);
-            if (r < 0 && errno == EINTR) continue;
-            if (r <= 0 || (pfd.revents & (POLLERR | POLLHUP | POLLNVAL))) { ok = false; break; }
-            continue;
-        }
-        ok = false;
-        break;
-    }
-    close(in_pfd[1]);
-    if (!ok) {
-        os_lin_kill_reap_child(child);
-        return false;
-    }
-    if (out_pid) {
-        *out_pid = child;
-        return true;
-    }
-    uint64_t wait_deadline = os_lin_mono_ns() + (uint64_t)OS_LIN_CLIP_WAIT_TIMEOUT_MS * 1000000uLL;
-    return os_lin_wait_clip_writer_until(child, wait_deadline);
+    return os_lin_write_clip_argv(argv, data, len, timeout_ms, 0uLL, out_pid);
 }
 
 // Convert ISO-8859-1 (ICCCM X11 STRING) bytes to UTF-8 into dst[0..max_out], never splitting a
@@ -344,7 +269,11 @@ static uint64_t linux_finish_polled_png(uint64_t host, uint8_t *img, size_t n,
     char dir[512]; os_lin_cstr_from_slice(dir, sizeof(dir), d, dl);
     char out_path[768];
     snprintf(out_path, sizeof(out_path), "%s/clip-%016llx.png", dir, (unsigned long long)h);
-    if (!gui2_linux_write_private_bytes(out_path, img, n)) {
+    size_t out_plen = strlen(out_path);
+    bool saved = (sb_clip_blob_capture_enabled() && sb_clip_blob_is_clip_image_path(out_path, out_plen))
+        ? sb_clip_blob_put(out_path, out_plen, img, n)
+        : gui2_linux_write_private_bytes(out_path, img, n);
+    if (!saved) {
         free(img);
         return 0;
     }
@@ -602,29 +531,32 @@ static uint64_t linux_write_clipboard_image(const uint8_t *p, uint64_t pl, pid_t
     ClipBackend be = pick_clip_write_backend();
     if (be != CLIP_BACKEND_WL && be != CLIP_BACKEND_XCLIP) return 0;
     char path[1024]; os_lin_cstr_from_slice(path, sizeof(path), p, pl);
-    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (fd < 0) return 0;
-    struct stat st;
-    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
-        (uint64_t)st.st_size > OS_LIN_CLIP_IMG_MAX_BYTES) {
-        close(fd);
-        return 0;
-    }
-    size_t want = (size_t)st.st_size;
-    uint8_t *buf = (uint8_t *)malloc(want);
-    if (!buf) { close(fd); return 0; }
     size_t got = 0;
-    while (got < want) {
-        ssize_t r = read(fd, buf + got, want - got);
-        if (r < 0) {
-            if (errno == EINTR) continue;
-            break;
+    uint8_t *buf = sb_clip_blob_copy(path, strlen(path), &got);
+    if (!buf) {
+        int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+        if (fd < 0) return 0;
+        struct stat st;
+        if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
+            (uint64_t)st.st_size > OS_LIN_CLIP_IMG_MAX_BYTES) {
+            close(fd);
+            return 0;
         }
-        if (r == 0) break;
-        got += (size_t)r;
+        size_t want = (size_t)st.st_size;
+        buf = (uint8_t *)malloc(want);
+        if (!buf) { close(fd); return 0; }
+        while (got < want) {
+            ssize_t r = read(fd, buf + got, want - got);
+            if (r < 0) {
+                if (errno == EINTR) continue;
+                break;
+            }
+            if (r == 0) break;
+            got += (size_t)r;
+        }
+        close(fd);
+        if (got != want) { free(buf); return 0; }
     }
-    close(fd);
-    if (got != want) { free(buf); return 0; }
     char *argv_wl[] = { (char *)"wl-copy", (char *)"--type", (char *)"image/png", NULL };
     char *argv_xc[] = { (char *)"xclip", (char *)"-i", (char *)"-selection", (char *)"clipboard", (char *)"-t", (char *)"image/png", NULL };
     char *const *argv = (be == CLIP_BACKEND_WL) ? argv_wl : argv_xc;
@@ -702,7 +634,7 @@ uint64_t switchblade_mac_ax_paste_back(uint64_t h, const uint8_t *b, uint64_t l,
     if (tool == PASTE_TOOL_NONE) return 0;
     pid_t writer_pid = -1;
     if (!linux_write_clipboard_text(b, l, &writer_pid)) return 0;
-    return spawn_delayed_ctrl_v(h, tool, cursor_back, writer_pid);
+    return spawn_delayed_paste(h, tool, cursor_back, writer_pid, b, (size_t)l);
 }
 
 static bool linux_write_clipboard_secret(const uint8_t *text, uint64_t text_len, pid_t *out_pid) {
@@ -743,7 +675,7 @@ uint64_t switchblade_mac_ax_paste_back_image(uint64_t h, const uint8_t *p, uint6
     if (tool == PASTE_TOOL_NONE) return 0;
     pid_t writer_pid = -1;
     if (!linux_write_clipboard_image(p, pl, &writer_pid)) return 0;
-    return spawn_delayed_ctrl_v(h, tool, 0uLL, writer_pid);
+    return spawn_delayed_image_paste(h, tool, writer_pid);
 }
 
 uint64_t switchblade_mac_ax_paste_back_file(uint64_t h, const uint8_t *p, uint64_t pl) {
@@ -778,5 +710,9 @@ uint64_t switchblade_mac_ax_paste_back_secret(uint64_t h, const uint8_t *b, uint
     if (tool == PASTE_TOOL_NONE || !linux_write_clipboard_secret(b, l, &writer_pid)) return 0;
     return spawn_delayed_ctrl_v(h, tool, 0uLL, writer_pid);
 }
+
+uint64_t switchblade_mac_clipboard_watch(uint64_t host, uint64_t enabled) { return os_lin_clip_watch_set(host, enabled != 0u); }
+int os_lin_clip_watch_prepare(int *io_timeout_ms) { return os_lin_clip_watch_prepare_for(&g_clip_gate, io_timeout_ms); }
+bool os_lin_clip_watch_finish(short revents) { return os_lin_clip_watch_finish_for(&g_clip_gate, revents); }
 
 #include "os_linux_selection.h"

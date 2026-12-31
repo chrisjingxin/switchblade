@@ -65,6 +65,7 @@ git push origin custom
 | --- | --- | --- | --- |
 | `0.1.20-custom.5+c965d63` | 2026-12-30 | `v0.1.20` (`c965d63`) | 合并官方 `v0.1.20`；简体中文汉化 + 天气/城市本地化；Liquid Glass 多色分层图标；fork 规范与常驻安装脚本 |
 | `0.1.22-custom.9+05a1258` | 2026-12-31 | `v0.1.22` (`05a1258`) | 合并官方 `v0.1.22`；接入上游应用本地化别名并保留定制应用显示名、拼音与中文搜索；Tab 补全、中文 UI 与彩色图标 |
+| `0.1.24-custom.12+cdf2070` | 2026-12-31 | `v0.1.24` (`cdf2070`) | 合并官方 `v0.1.24`（7 标签嵌套设置、剪贴板 AES-256-GCM 加密、移至下方显示器、右键操作菜单、macOS 更锐利 Metal 文本渲染与文件拖出/可缩放相机）；更新中文汉化与多色图标色相；退场定制 drawable 1:1 投影改用上游实现 |
 
 ## 5. 当前定制功能清单
 
@@ -75,7 +76,7 @@ git push origin custom
 | Fork 规范与常驻 App 安装脚本 | `docs/CUSTOM_FORK.md`、`scripts/custom-install-app.sh` | `AGENTS.md` 底部 `Fork Conventions` 短指针 | 长期保留 |
 | Root 搜索框 Tab 补全顶部建议 | `src/custom/tab_complete.blood` | `app_chat.blood` 的 `RootTabTarget.Complete`、`input_keys.blood` 的 Tab 处理、`view.blood` 的底部提示 | 上游将行内幽灵补全接到 Tab 后删除 |
 | Root 数字极简时间小组件 | `src/custom/clock_widget.blood`、`clock_widget_tests.blood` | `widgets.blood` 的 `WidgetKind.Clock` 与槽位/构建钩子、`view_widget_strip.blood` 文本路由、`widget_refresh.blood` 分钟刷新、三处激活路由 | 上游提供官方数字时钟 widget 后删除定制 Clock 分支与 `clock_widget*.blood` |
-| 纯净原生 Liquid Glass 通道与高对比文字补偿 | `libs/ui/mac/custom_glass_mac.h`、`src/custom/native_glass_ink.blood` | `shell_mac.m` 保留连续圆角裁剪、切换 `Aqua`/`DarkAqua`、同步 `glass_view.frame`，并在 `blood_ui_set_visible` 显示时校验 `backingScaleFactor`（避免 1x/2x 切屏缩放滞后）；`metal_mac.m` 底稿关闭 CoreGraphics Font Smoothing，并在 1x 非 Retina 屏（`scale < 1.5`）启用整像素对齐与 1:1 drawable 像素视口；`libs/ui/mac/custom_glyph_mac.h` 在 1x 屏混回 30% 平滑（`CUSTOM_SMOOTH_MIX_1X`），并在实际窗口启动时从 `shaders.metal.inc` 拼出修正版 `glyph_fs`（透明底上用 sRGB 空间混色；无头渲染不变，上游 shader 与 metallib 不改，锚点失配时回退上游）；`view_draw.blood` 跳过 Metal 底板并传递 `RUN_ON_LIGHT`/`RUN_ON_DARK`；`palette.blood` / `custom_theme.blood` 适度增强 `Title`/`Text`/`Quiet`/`Faint` 对比度；`boot.blood` / `input_pointer.blood` 自动跟随深浅主题 | 上游默认采用纯净原生 `NSGlassEffectView`、1x 屏整像素对齐与玻璃文字极性/对比度后删除 `custom_glass_mac.h`、`native_glass_ink.blood` 与薄钩子 |
+| 纯净原生 Liquid Glass 通道与高对比文字补偿 | `libs/ui/mac/custom_glass_mac.h`、`src/custom/native_glass_ink.blood` | `shell_mac.m` 保留连续圆角裁剪、切换 `Aqua`/`DarkAqua`、同步 `glass_view.frame`，并在 `blood_ui_set_visible` 显示时校验 `backingScaleFactor`（避免 1x/2x 切屏缩放滞后）；`metal_mac.m` 底稿关闭 CoreGraphics Font Smoothing，并在 1x 非 Retina 屏（`scale < 1.5`）启用整像素对齐（drawable 1:1 投影已由上游 `v0.1.24` 提供，定制版退场）；`libs/ui/mac/custom_glyph_mac.h` 在 1x 屏混回 30% 平滑（`CUSTOM_SMOOTH_MIX_1X`），并在实际窗口启动时从 `shaders.metal.inc` 拼出修正版 `glyph_fs`（透明底上用 sRGB 空间混色；无头渲染不变，上游 shader 与 metallib 不改，锚点失配时回退上游）；`view_draw.blood` 跳过 Metal 底板并传递 `RUN_ON_LIGHT`/`RUN_ON_DARK`；`palette.blood` / `custom_theme.blood` 适度增强 `Title`/`Text`/`Quiet`/`Faint` 对比度；`boot.blood` / `input_pointer.blood` 自动跟随深浅主题 | 上游默认采用纯净原生 `NSGlassEffectView`、1x 屏整像素对齐与玻璃文字极性/对比度后删除 `custom_glass_mac.h`、`native_glass_ink.blood` 与薄钩子 |
 
 ## 6. macOS 正式常驻 App 安装与长期使用规范
 

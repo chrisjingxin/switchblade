@@ -51,26 +51,7 @@ static inline void custom_configure_glyph_ctx(CGContextRef ctx, bool headless, f
     bool subpx = headless || !non_retina_1x;
     CGContextSetShouldSubpixelPositionFonts(ctx, subpx);
     CGContextSetAllowsFontSubpixelPositioning(ctx, subpx);
-}
-
-// On live 1x displays with fractional ui_scale (e.g. 1.15x), match FrameUniforms.viewport_pt to
-// the actual rounded CAMetalLayer drawable dimensions so glyph_vs maps integer glyph pixels 1:1
-// onto physical pixels without nearest-neighbor row/column drift.
-static inline void custom_exact_pixel_viewport(
-    bool headless,
-    float scale,
-    uint32_t width_pt,
-    uint32_t height_pt,
-    NSUInteger tex_w,
-    NSUInteger tex_h,
-    float *out_w,
-    float *out_h
-) {
-    if (!headless && scale > 0.0f && scale < 1.5f && tex_w > 0 && tex_h > 0) {
-        *out_w = (float)tex_w / scale;
-        *out_h = (float)tex_h / scale;
-    } else {
-        *out_w = (float)width_pt;
-        *out_h = (float)height_pt;
-    }
+    // The atlas keys its own quarter-pixel bins, so CoreGraphics must not quantize them again.
+    CGContextSetAllowsFontSubpixelQuantization(ctx, false);
+    CGContextSetShouldSubpixelQuantizeFonts(ctx, false);
 }

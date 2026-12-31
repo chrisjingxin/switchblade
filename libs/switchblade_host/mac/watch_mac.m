@@ -127,7 +127,8 @@ static bool excluded_dir_name(const char *s, size_t n) {
 static bool bundle_suffix(const char *s, size_t n) {
     return ci_ends_with(s, n, ".xcodeproj", 10u) || ci_ends_with(s, n, ".xcworkspace", 12u) ||
            ci_ends_with(s, n, ".framework", 10u) || ci_ends_with(s, n, ".bundle", 7u) ||
-           ci_ends_with(s, n, ".pkg", 4u) || ci_ends_with(s, n, ".photoslibrary", 14u);
+           ci_ends_with(s, n, ".pkg", 4u) || ci_ends_with(s, n, ".photoslibrary", 14u) ||
+           ci_ends_with(s, n, ".screenstudio", 13u) || ci_ends_with(s, n, ".mindnode", 9u);
 }
 
 static bool files_path_allowed(const WatchState *w, const char *p, FSEventStreamEventFlags flags) {
@@ -441,6 +442,7 @@ static void watch_files_flush(WatchState *w) {
         memcpy(out, "F\t\n", 3);
         used = 3;
     } else {
+        G2DatalessGuard dl = g2_dataless_enter();
         for (uint32_t i = 0; i < WATCH_FILE_SET_CAP; i++) {
             const char *p = w->file_set[i];
             if (!p) continue;
@@ -449,7 +451,8 @@ static void watch_files_flush(WatchState *w) {
             bool is_link = exists && S_ISLNK(st.st_mode);
             char tag;
             if (!exists || is_link) tag = 'D';
-            else if (S_ISREG(st.st_mode) || S_ISDIR(st.st_mode)) tag = watch_path_matches_disk(p) ? 'U' : 'D';
+            else if (S_ISDIR(st.st_mode)) tag = !watch_path_matches_disk(p) ? 'D' : (g2_flags_dataless(st.st_flags) ? 'L' : 'U');
+            else if (S_ISREG(st.st_mode)) tag = watch_path_matches_disk(p) ? 'U' : 'D';
             else continue;
             char remapped[PATH_MAX];
             const char *emit = watch_remap_to_raw_root(&w->roots, &w->raw_roots, p, remapped, sizeof(remapped));
@@ -470,6 +473,7 @@ static void watch_files_flush(WatchState *w) {
             used += plen;
             out[used++] = '\n';
         }
+        g2_dataless_leave(dl);
     }
     file_set_clear(w);
     if (used == 0) return;
@@ -747,7 +751,7 @@ static void watch_evict_drained_files(WatchState *w, const uint8_t *buf, size_t 
                 if (w->wipe) w->wipe(w->ctx);
                 return;
             }
-            if ((line[0] == (uint8_t)'U' || line[0] == (uint8_t)'D') && line_len > 2u && w->evict) {
+            if ((line[0] == (uint8_t)'U' || line[0] == (uint8_t)'L' || line[0] == (uint8_t)'D') && line_len > 2u && w->evict) {
                 w->evict(w->ctx, line + 2u, (uint32_t)(line_len - 2u));
             }
         }

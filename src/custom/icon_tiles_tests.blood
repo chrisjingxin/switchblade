@@ -46,7 +46,7 @@ test "custom_icon_hue groups SF Symbols and sb.* icons across all 7 semantic hue
     assert custom_icon_hue("unknown.symbol.name", Ink.Text) == IconHue.Sapphire
 }
 
-test "all 56 Settings rows carry explicit non-Graphite semantic hues with disambiguations" {
+test "all 64 Settings rows carry explicit non-Graphite semantic hues with disambiguations" {
     for i: u64 in 0..SETTING_ROW_COUNT {
         let r = SettingRow.from_ix(i)
         assert custom_setting_row_hue(r) != IconHue.Graphite
@@ -60,6 +60,14 @@ test "all 56 Settings rows carry explicit non-Graphite semantic hues with disamb
     assert custom_setting_row_hue(SettingRow.LoginItem) == IconHue.Emerald
     assert custom_setting_row_hue(SettingRow.DefaultCurrency) == IconHue.Emerald
     assert custom_setting_row_hue(SettingRow.MeetingNotifications) == IconHue.Rose
+    assert custom_setting_row_hue(SettingRow.ClipEncrypt) == IconHue.Emerald
+    assert custom_setting_row_hue(SettingRow.GroupWindowManagement) == IconHue.Teal
+    assert custom_setting_row_hue(SettingRow.GroupPermissions) == IconHue.Sapphire
+    assert custom_setting_row_hue(SettingRow.GroupUpdates) == IconHue.Emerald
+    assert custom_setting_row_hue(SettingRow.GroupMore) == IconHue.Iris
+    assert custom_setting_row_hue(SettingRow.GroupIndexing) == IconHue.Teal
+    assert custom_setting_row_hue(SettingRow.GroupLimits) == IconHue.Iris
+    assert custom_setting_row_hue(SettingRow.GroupGlassMotion) == IconHue.Teal
 }
 
 test "all non-sleep built-in commands and all macOS/Windows Settings panes map to non-Graphite hues" {

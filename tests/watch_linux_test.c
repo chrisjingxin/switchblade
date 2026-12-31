@@ -534,11 +534,68 @@ static void test_watch_overflow_rewalks(void) {
     rm_rf(base);
 }
 
+// #1444: Localized XDG user-dirs.dirs and XDG_*_DIR overrides get depth-1 watch priority.
+static void test_watch_bfs_xdg_localized_priority(void) {
+    char base[] = "/tmp/sb_watch_xdg_XXXXXX";
+    assert(mkdtemp(base) != NULL);
+    char p[WL_PATH_CAP];
+    const char *top[] = { "src", "Notes", "Schreibtisch", "Dokumente", "Descargas", "Pult", ".config", "cfg" };
+    for (int i = 0; i < 8; i++) {
+        snprintf(p, sizeof(p), "%s/%s", base, top[i]);
+        assert(mkdir(p, 0700) == 0);
+    }
+    snprintf(p, sizeof(p), "%s/.config/user-dirs.dirs", base);
+    write_file(p,
+        "# comment\n"
+        "XDG_DESKTOP_DIR=\"$HOME/Schreibtisch\"\n"
+        "XDG_DOWNLOAD_DIR=\"${HOME}/Descargas/\"\n"
+        "XDG_DOCUMENTS_DIR=\"$HOME/Dokumente\"\n");
+
+    // Budget of 4: root + 3 localized XDG folders win over src/Notes/Pult.
+    unsetenv("XDG_CONFIG_HOME");
+    unsetenv("XDG_DESKTOP_DIR");
+    unsetenv("XDG_DOWNLOAD_DIR");
+    unsetenv("XDG_DOCUMENTS_DIR");
+    LinuxWatch *w = make_test_watch(base, true);
+    snprintf(w->home, sizeof(w->home), "%s", base);
+    w->live_file_watches = WL_MAX_FILE_WATCHES - 4;
+    sb_watch_walk_root(w);
+    assert(w->live_file_watches == WL_MAX_FILE_WATCHES);
+    const char *want[] = { "Schreibtisch", "Descargas", "Dokumente" };
+    for (int i = 0; i < 3; i++) {
+        snprintf(p, sizeof(p), "%s/%s", base, want[i]);
+        assert(find_ent_by_path(w, p) >= 0);
+    }
+    free_test_watch(w);
+
+    // Custom XDG_CONFIG_HOME + XDG_DESKTOP_DIR override + disabled $HOME/ entry.
+    char cfg_dir[WL_PATH_CAP], pult[WL_PATH_CAP];
+    snprintf(cfg_dir, sizeof(cfg_dir), "%s/cfg", base);
+    snprintf(pult, sizeof(pult), "%s/Pult", base);
+    snprintf(p, sizeof(p), "%s/user-dirs.dirs", cfg_dir);
+    write_file(p, "XDG_DESKTOP_DIR=\"$HOME/\"\nXDG_DOCUMENTS_DIR=\"$HOME/Dokumente\"\n");
+    setenv("XDG_CONFIG_HOME", cfg_dir, 1);
+    setenv("XDG_DESKTOP_DIR", pult, 1);
+    LinuxWatch *w2 = make_test_watch(base, true);
+    snprintf(w2->home, sizeof(w2->home), "%s", base);
+    w2->live_file_watches = WL_MAX_FILE_WATCHES - 3;
+    sb_watch_walk_root(w2);
+    assert(find_ent_by_path(w2, pult) >= 0);
+    snprintf(p, sizeof(p), "%s/Dokumente", base);
+    assert(find_ent_by_path(w2, p) >= 0);
+    free_test_watch(w2);
+
+    unsetenv("XDG_CONFIG_HOME");
+    unsetenv("XDG_DESKTOP_DIR");
+    rm_rf(base);
+}
+
 int main(void) {
     test_wd_map_churn_and_collisions();
     test_inotify_high_wd_file_churn();
     test_inotify_high_wd_app_anchor_and_merge();
     test_watch_bfs_priority_budget();
+    test_watch_bfs_xdg_localized_priority();
     test_watch_overflow_rewalks();
     printf("watch_linux_test: ok\n");
     return 0;

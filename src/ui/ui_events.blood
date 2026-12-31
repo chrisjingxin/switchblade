@@ -5,6 +5,8 @@ priv const MOD_CMD: u32 = 1
 priv const MOD_SHIFT: u32 = 2
 priv const MOD_ALT: u32 = 4
 priv const MOD_CTRL: u32 = 8
+/// Matches `UI_MOD_RIGHT_BUTTON` in `libs/ui/mac/ui_abi.h`, `libs/gui2/linux/gui2_linux.h`, and `libs/ui/win/compat/ui_host_abi.h`.
+priv const MOD_RIGHT_BUTTON: u32 = 32
 /// The Hyper chord (`⌃⌥⌘`) collapses to a single four-point-star cap in hotkey labels.
 priv const MOD_HYPER: u32 = MOD_CMD | MOD_ALT | MOD_CTRL
 

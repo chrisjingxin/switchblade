@@ -347,7 +347,8 @@ priv fn ext_validate_format(parsed: ExtParseResult, path: str, want_json: bool) 
                 buf.push_str(ext_format_diagnostic(d))
                 buf.push_byte('\n')
             }
-            buf.push_str("OK: $slug ($cnt commands)\n")
+            let cmd_word = if cnt == 1 { "command" } else { "commands" }
+            buf.push_str("OK: $slug ($cnt $cmd_word)\n")
             bytes_into_str(buf)
         }
     } else if want_json {

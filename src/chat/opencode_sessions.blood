@@ -12,7 +12,6 @@ pub enum OcStatus {
 }
 
 /// Compatibility bridges while `DisplayRow.oc_status` (`u8`) and `app_root_actions` cross parallel PRs.
-priv const OC_STATUS_IDLE: OcStatus = OcStatus.Idle
 priv const OC_STATUS_BUSY: u8 = 1
 priv const OC_STATUS_PERMISSION: u8 = 2
 
@@ -63,6 +62,8 @@ pub struct OpenCodeSession {
     pub queued_perms: Vec<OcPendingPerm> = []
     /// Session-selected model ref (`providerID/id[#variant]`), or `""` when unset.
     pub model: str = ""
+    /// True for a freshly graduated quick session until the server's snapshot returns it.
+    pub graduated: bool = false
 }
 
 /// Format the tool-pill label for a pending permission action.
@@ -238,6 +239,7 @@ priv fn oc_sessions_upsert_graduated(mut sessions: Vec<OpenCodeSession>, sid: st
         dir_name: dir_name.clone(),
         updated_ms,
         status: OcStatus.Idle,
+        graduated: true,
     })
     if changed { oc_sessions_sort(mut sessions) }
     changed
@@ -272,7 +274,7 @@ priv fn oc_sessions_apply_event(mut sessions: Vec<OpenCodeSession>, ev: OcEvent)
                     if sessions[i].status is OcStatus.Permission {
                         prev_perms.push(sessions[i].clone())
                     }
-                    if std.text.starts_with(sessions[i].id, "ses_switchblade_quick_")
+                    if (sessions[i].graduated || std.text.starts_with(sessions[i].id, "ses_switchblade_quick_"))
                         && !oc_is_ephemeral_quick_session(sessions[i].id, sessions[i].title) {
                         prev_grad.push(sessions[i].clone())
                     }
@@ -342,11 +344,30 @@ priv fn oc_sessions_apply_event(mut sessions: Vec<OpenCodeSession>, ev: OcEvent)
                 }
             }
         }
-        OcEvent.SessionLifecycle { sid, created } => {
+        OcEvent.SessionLifecycle { sid, created, local_sid } => {
             if !created && sid.len() > 0 {
                 let before = sessions.len()
                 sessions.retain(|s: OpenCodeSession| -> bool { s.id != sid })
                 if sessions.len() < before { changed = true }
+            } else if created && local_sid.len() > 0 && sid.len() > 0 {
+                let before = sessions.len()
+                sessions.retain(|s: OpenCodeSession| -> bool {
+                    !(s.id == sid && !s.graduated && (s.title.len() == 0 || s.title == "Switchblade Chat"))
+                })
+                if sessions.len() < before { changed = true }
+            }
+        }
+        OcEvent.ServerStatus { status } => {
+            if status.conn is OcConnState.OfflineInstalled || status.conn is OcConnState.OfflineMissing {
+                for i in 0..sessions.len() {
+                    if !(sessions[i].status is OcStatus.Idle) {
+                        sessions[i].status = OcStatus.Idle
+                        changed = true
+                    }
+                    if oc_perm_clear(mut sessions[i].perm_id, mut sessions[i].perm_action, mut sessions[i].queued_perms) {
+                        changed = true
+                    }
+                }
             }
         }
         _ => ()

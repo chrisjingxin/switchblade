@@ -263,7 +263,13 @@ test "app_plugin_hooks_prune drops live hook sessions on version or effective gr
         let host = HostHandle { raw: 0 }
         let st = test_launcher(ViewMode.Root, true)
         let hooks = ExtHooks { on_show: true, on_hide: true }
-        let base_grants = plugin.Grants { http: ["example.com"], store: true, clipboard: .ReadWrite }
+        let base_grants = plugin.Grants {
+            http: ["example.com"],
+            store: true,
+            secrets: true,
+            notify: true,
+            clipboard: .ReadWrite,
+        }
         let pack = eht_pack("h", "/wasm/h.wasm", hooks, base_grants)
         pack.version = "1.0.0"
         st.catalog.exts.packs = [pack.clone()]
@@ -276,13 +282,13 @@ test "app_plugin_hooks_prune drops live hook sessions on version or effective gr
             instance_id: 7,
         }]
 
-        // Changing only a grant stripped from hooks (clipboard) keeps the session.
-        st.catalog.exts.packs[0].wasm_grants = plugin.Grants { http: ["example.com"], store: true }
+        // Changing only grants stripped from hooks (clipboard, http, secrets, notify) keeps the session.
+        st.catalog.exts.packs[0].wasm_grants = plugin.Grants { store: true }
         app_plugin_hooks_prune(mut st, host)
         assert st.live.plugin_root.hook_plugins.len() == 1
 
-        // Tightening an effective hook grant drops the session.
-        st.catalog.exts.packs[0].wasm_grants = plugin.Grants { store: true }
+        // Tightening an effective hook grant (store) drops the session.
+        st.catalog.exts.packs[0].wasm_grants = plugin.Grants {}
         app_plugin_hooks_prune(mut st, host)
         assert st.live.plugin_root.hook_plugins.is_empty()
 
@@ -292,7 +298,7 @@ test "app_plugin_hooks_prune drops live hook sessions on version or effective gr
             wasm_path: "/wasm/h.wasm",
             version: "1.0.0",
             hooks,
-            grants: plugin_hook_grants(plugin.Grants { store: true }),
+            grants: plugin_hook_grants(plugin.Grants {}),
             instance_id: 8,
         }]
         st.catalog.exts.packs[0].version = "1.0.1"
@@ -398,14 +404,22 @@ test "inline Root actions with confirm or destructive require a second press" {
         assert st.overlay.confirm_plugin == .Some(PendingInlinePluginConfirm { uri_key: "ext:srv/inline", action_id: "del", item_id: "r1" })
         assert st.overlay.toast == "Press ↵ again to run Delete"
 
+        // Holding Return (MOD_REPEAT) does not confirm the armed inline action (#1438).
+        app_handle_key(mut st, mut vs, host, KEY_RETURN, MOD_REPEAT, 2_250_000_000)
+        assert ptt_log_count(st.live.plugin_root.inline_providers[0].inst) == n0
+        assert st.overlay.confirm_plugin == .Some(PendingInlinePluginConfirm { uri_key: "ext:srv/inline", action_id: "del", item_id: "r1" })
+
         // Second Return confirms the armed destructive action and clears the arm.
         app_handle_key(mut st, mut vs, host, KEY_RETURN, 0, 2_300_000_000)
         assert ptt_log_count(st.live.plugin_root.inline_providers[0].inst) == n0 + 1
         assert st.overlay.confirm_plugin is .None && st.overlay.confirm_until_ns == 0
 
-        // Triggering a destructive action via shortcut also arms first; after TTL expiry it does not fire.
+        // Triggering a destructive action via shortcut also arms first; repeats and expired arms do not fire.
         let t_arm: u64 = 3_000_000_000
         app_handle_key(mut st, mut vs, host, 'd', MOD_ALT, t_arm)
+        assert ptt_log_count(st.live.plugin_root.inline_providers[0].inst) == n0 + 1
+        assert st.overlay.confirm_plugin == .Some(PendingInlinePluginConfirm { uri_key: "ext:srv/inline", action_id: "del", item_id: "r1" })
+        app_handle_key(mut st, mut vs, host, 'd', MOD_ALT | MOD_REPEAT, t_arm + 500_000_000)
         assert ptt_log_count(st.live.plugin_root.inline_providers[0].inst) == n0 + 1
         assert st.overlay.confirm_plugin == .Some(PendingInlinePluginConfirm { uri_key: "ext:srv/inline", action_id: "del", item_id: "r1" })
         let t_exp = t_arm + CONFIRM_ARM_TTL_NS + 1

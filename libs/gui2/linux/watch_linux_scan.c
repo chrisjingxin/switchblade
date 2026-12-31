@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "watch_linux_internal.h"
+#include "watch_linux_xdg.h"
 #include <dirent.h>
 #include <errno.h>
 #include <pthread.h>
@@ -34,7 +35,8 @@ static bool is_bundle_name(const char *name) {
     return name_has_suffix_ci(name, ".app") || name_has_suffix_ci(name, ".xcodeproj") ||
            name_has_suffix_ci(name, ".xcworkspace") || name_has_suffix_ci(name, ".framework") ||
            name_has_suffix_ci(name, ".bundle") || name_has_suffix_ci(name, ".pkg") ||
-           name_has_suffix_ci(name, ".photoslibrary");
+           name_has_suffix_ci(name, ".photoslibrary") || name_has_suffix_ci(name, ".screenstudio") ||
+           name_has_suffix_ci(name, ".mindnode");
 }
 
 static bool is_excluded_dir(const char *name) {
@@ -506,7 +508,16 @@ void sb_watch_walk_root(LinuxWatch *w) {
         char dir_path[WL_PATH_CAP];
         snprintf(dir_path, sizeof(dir_path), "%s", w->ents[ix].path);
         const char *prefix = (dir_path[0] == '/' && dir_path[1] == 0) ? "" : dir_path;
+        char xdg_prio[3][WL_PATH_CAP];
+        int n_xdg = 0;
         if (depth == 0) {
+            bool is_home = w->home[0] && strcmp(dir_path, w->home) == 0;
+            if (is_home || !w->home[0]) n_xdg = sb_watch_collect_xdg_priority(dir_path, is_home, xdg_prio);
+            for (int p = 0; p < n_xdg && w->live_file_watches < WL_MAX_FILE_WATCHES; p++) {
+                const char *nm = xdg_prio[p];
+                if (nm[0] != '.' && name_is_plain(nm) && !is_excluded_dir(nm) && !name_has_suffix_ci(nm, ".app"))
+                    walk_enqueue_child(w, prefix, nm, 1, q, &tail, seen);
+            }
             for (int p = 0; p < 3 && w->live_file_watches < WL_MAX_FILE_WATCHES; p++) {
                 walk_enqueue_child(w, prefix, kPriority[p], 1, q, &tail, seen);
             }
@@ -517,7 +528,7 @@ void sb_watch_walk_root(LinuxWatch *w) {
         while ((de = readdir(d)) != NULL && w->live_file_watches < WL_MAX_FILE_WATCHES) {
             const char *nm = de->d_name;
             if (nm[0] == '.' || !name_is_plain(nm)) continue;
-            if (depth == 0 && is_priority_dir(nm)) continue;
+            if (depth == 0 && (is_priority_dir(nm) || sb_watch_in_list(nm, xdg_prio, n_xdg))) continue;
             if (is_excluded_dir(nm) || is_bundle_name(nm)) continue;
             walk_enqueue_child(w, prefix, nm, depth + 1, q, &tail, seen);
         }

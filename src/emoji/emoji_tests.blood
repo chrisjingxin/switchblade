@@ -693,3 +693,28 @@ test "signed :+1: and :+1 shortcodes find Thumbs Up in Root alongside :-1:" {
     assert down_rows.len() >= 1
     assert down_rows[0].title == "Thumbs Down" && down_rows[0].copy_text == "👎"
 }
+
+test "country codes and common short names find and rank flags (#1364)" {
+    let cat = builtin_emojis()
+    let usage = UsageStore.new()
+
+    for (q, want) in [
+        (":us:", "🇺🇸"),
+        ("us flag", "🇺🇸"),
+        ("usa", "🇺🇸"),
+        (":uk:", "🇬🇧"),
+        (":gb:", "🇬🇧"),
+        ("uk flag", "🇬🇧"),
+        ("britain", "🇬🇧"),
+        (":jp:", "🇯🇵"),
+        ("france flag", "🇫🇷"),
+    ] {
+        let hits = search_emojis(cat, q, usage, 0, 50)
+        assert hits.len() >= 1
+        assert cat[hits[0].emoji_idx].glyph == want
+    }
+
+    assert emoji_test_has_glyph(cat, search_emojis(cat, "united states", usage, 0, 50), "🇺🇸")
+    assert emoji_test_has_glyph(cat, search_emojis(cat, ":de:", usage, 0, 50), "🇩🇪")
+    assert emoji_test_has_glyph(cat, search_emojis(cat, ":us:", usage, 0, 50), "🇻🇮")
+}

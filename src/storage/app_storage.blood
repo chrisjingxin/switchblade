@@ -331,7 +331,7 @@ priv fn storage_actions(st: LauncherState) -> Vec<RowAction> {
     if storage_selected(st.storage.page, st.selected) is .Some(t) {
         let folder = st.storage.page.rows[t.row].item.folder
         if folder { out.push(act_make(.Open, "Explore Folder", "folder", "↵")) }
-        out.push(act_make(.RevealInFinder, "Reveal in Finder", "magnifyingglass", if folder { "⌘↵" } else { "↵" }))
+        out.push(act_make_kw(.RevealInFinder, ActionSpec { title: "Reveal in Finder", symbol: "magnifyingglass", shortcut: if folder { "⌘↵" } else { "↵" }, keywords: ACT_REVEAL_KEYWORDS }))
         let marked = storage_is_marked(st.storage, st.storage.page.rows[t.row].item)
         if marked || (st.storage.page.status == StorageStatus.Ready && (!st.is_live() || st.storage.page.rows[t.row].item.inode != 0)) {
             out.push(act_make(.StorageMark, if marked { "Unmark" } else { "Mark for Trash" }, "checkmark.circle", "⌘D"))
@@ -356,8 +356,7 @@ priv fn app_storage_activate(mut st: LauncherState, mut vs: LauncherViewState, h
     }
     let path = storage_target_path(st.storage.page, target)
     if action is RowActionKind.CopyPath {
-        host_write_clipboard(host, path)
-        app_set_toast(mut st, "Path copied", now_ns)
+        app_copy_to_clipboard(mut st, host, path, "Path copied", now_ns)
     } else if !st.is_live() {
         app_set_toast(mut st, "Reveal in Finder", now_ns)
     } else if open_path_ok(path, true) {

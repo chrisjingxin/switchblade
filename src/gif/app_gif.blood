@@ -373,6 +373,7 @@ priv fn app_gif_set_filter(mut st: LauncherState, host: HostHandle, next: GifFil
     if st.live.gif.filter == next { return () }
     let _ = app_gif_cancel_pending_action(mut st, host)
     st.live.gif.filter = next
+    gif_online_clear_error(mut st.live.gif.online)
     app_gif_rebuild_hits(mut st.live.gif, st.query)
     st.selected = 0
     st.scroll_y = 0.0
@@ -571,7 +572,8 @@ priv fn app_gif_action(mut st: LauncherState, host: HostHandle, kind: RowActionK
             app_gif_rebuild(mut st)
             app_gif_tick(mut st)
             st.selected = gif_restore_selection(st.live.gif, st.selected, prev_path)
-            app_set_toast(mut st, "${st.live.gif.items.len()} GIFs", now_ns)
+            let n = st.live.gif.items.len()
+            app_set_toast(mut st, if n == 1 { "1 GIF" } else { "$n GIFs" }, now_ns)
             return ()
         }
         RowActionKind.OpenInEditor => {

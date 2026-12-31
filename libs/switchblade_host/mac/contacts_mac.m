@@ -277,6 +277,27 @@ static NSString *g2_contact_block(CNContact *c, uint64_t token) {
     return b;
 }
 
+static NSString *const kContactsTruncRow = @"TRUNCATED\t1\n";
+static const NSUInteger kContactsTruncBytes = 12; // strlen("TRUNCATED\t1\n")
+
+// Append one formatted contact block while reserving space for TRUNCATED\t1\n and the NUL byte.
+// Returns NO (and sets *truncated) once the card-count or byte cap is reached.
+static BOOL contacts_append_block(NSMutableString *out, NSUInteger *bytes, NSUInteger *count,
+                                  NSUInteger maxCards, NSUInteger maxBytes, NSString *block,
+                                  BOOL *truncated) {
+    if (*count >= maxCards) { *truncated = YES; return NO; }
+    NSUInteger n = [block lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+    if (maxBytes <= kContactsTruncBytes || *bytes >= maxBytes - kContactsTruncBytes ||
+        n >= maxBytes - kContactsTruncBytes - *bytes) {
+        *truncated = YES;
+        return NO;
+    }
+    [out appendString:block];
+    *bytes += n;
+    (*count)++;
+    return YES;
+}
+
 static void contacts_fetch(ContactsAccess access, uint64_t mySeq, uint64_t host) {
     ContactsAccess initial = contacts_current_access();
     if (!contacts_readable(initial) || initial != access) {
@@ -288,22 +309,23 @@ static void contacts_fetch(ContactsAccess access, uint64_t mySeq, uint64_t host)
     req.unifyResults = YES;
     req.sortOrder = CNContactSortOrderUserDefault;
     NSMutableString *out = [NSMutableString stringWithString:access == ContactsLimited ? @"STATUS\tlimited\n" : @"STATUS\tok\n"];
+    NSUInteger headerLen = out.length;
     __block NSUInteger count = 0;
-    __block NSUInteger bytes = out.length;
+    __block NSUInteger bytes = headerLen;
+    __block BOOL truncated = NO;
     NSMutableArray<NSString *> *ids = [NSMutableArray array];
     BOOL ok = [store enumerateContactsWithFetchRequest:req error:nil usingBlock:^(CNContact *c, BOOL *stop) {
         @autoreleasepool {
-            if (count >= CONTACTS_MAX_CARDS) { *stop = YES; return; }
             NSString *block = g2_contact_block(c, mySeq * CONTACTS_MAX_CARDS + ids.count);
             if (!block) return;
-            NSUInteger n = [block lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
-            if (bytes + n >= sizeof(g_contacts_buf)) { *stop = YES; return; }
+            if (!contacts_append_block(out, &bytes, &count, CONTACTS_MAX_CARDS, sizeof(g_contacts_buf), block, &truncated)) {
+                *stop = YES;
+                return;
+            }
             if (c.imageDataAvailable) [ids addObject:c.identifier];
-            [out appendString:block];
-            bytes += n;
-            count++;
         }
     }];
+    if (truncated) [out insertString:kContactsTruncRow atIndex:headerLen];
     ContactsAccess current = contacts_current_access();
     BOOL valid = ok && current == access;
     store_contacts_tsv(valid ? out : contacts_failure_status(current), mySeq, host, valid ? ids : nil, current);

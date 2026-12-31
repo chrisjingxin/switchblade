@@ -169,6 +169,7 @@ static uint64_t uninstall_calc_size_rec(const char *path, uint32_t *entries, uin
     (*entries)++;
     if (S_ISLNK(st.st_mode)) return (uint64_t)(st.st_size > 0 ? st.st_size : 0);
     if (!S_ISDIR(st.st_mode)) return (uint64_t)(st.st_size > 0 ? st.st_size : 0);
+    if (g2_flags_dataless(st.st_flags)) { *partial = true; return 0uLL; }
 
     DIR *dir = opendir(path);
     if (!dir) { *partial = true; return 0uLL; }
@@ -200,7 +201,9 @@ static uint64_t uninstall_path_size_bytes_limited(NSString *path, uint32_t max_e
     if (cpath) {
         uint32_t entries = 0u;
         uint64_t deadline = uninstall_now_ns() + max_ns;
+        G2DatalessGuard dl = g2_dataless_enter();
         total = uninstall_calc_size_rec(cpath, &entries, max_entries, deadline, 0, &partial, &stopped);
+        g2_dataless_leave(dl);
     }
     if (out_partial) *out_partial = partial;
     return total;

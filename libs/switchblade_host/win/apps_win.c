@@ -506,8 +506,19 @@ static void sb_hidden_restore_on_exit(void) {
     free(list);
 }
 
+static void sb_hidden_prune(void) {
+    AcquireSRWLockExclusive(&g_hidden_lock);
+    size_t w = 0u;
+    for (size_t i = 0; i < g_hidden_n; i++) {
+        HWND h = g_hidden_hwnds[i];
+        if (h && IsWindow(h)) g_hidden_hwnds[w++] = h;
+    }
+    g_hidden_n = w;
+    ReleaseSRWLockExclusive(&g_hidden_lock);
+}
+
 static bool sb_hidden_has(HWND hwnd) {
-    if (!hwnd) return false;
+    if (!hwnd || !IsWindow(hwnd)) return false;
     bool hit = false;
     AcquireSRWLockShared(&g_hidden_lock);
     for (size_t i = 0; i < g_hidden_n; i++) {
@@ -2435,6 +2446,7 @@ typedef struct {
     DWORD pid;
     bool cabinet_only;
     int acted;
+    int matched;
 } SbWinAct;
 
 static BOOL CALLBACK sb_close_win_cb(HWND hwnd, LPARAM lp) {
@@ -2442,8 +2454,12 @@ static BOOL CALLBACK sb_close_win_cb(HWND hwnd, LPARAM lp) {
     if (!sb_window_owned_by(hwnd, a->pid) || !sb_is_app_window(hwnd)) return TRUE;
     if (a->cabinet_only && !sb_is_cabinet_window(hwnd)) return TRUE;
     if (!IsWindowVisible(hwnd) && !sb_hidden_has(hwnd)) return TRUE;
+    a->matched++;
+    // Keep the window in the hidden set after posting WM_CLOSE: the app may show a
+    // save prompt and the user may click Cancel (#1335). Removing it early strands
+    // the window off-screen and lets a second Quit fall through to TerminateProcess.
+    // Closed windows are pruned via IsWindow() in sb_hidden_prune/add/remove.
     if (PostMessageW(hwnd, WM_CLOSE, 0, 0)) {
-        (void)sb_hidden_remove(hwnd);
         a->acted++;
     }
     return TRUE;
@@ -2476,22 +2492,27 @@ static BOOL CALLBACK sb_show_win_cb(HWND hwnd, LPARAM lp) {
     return TRUE;
 }
 
-static int sb_close_app_ex(DWORD pid, bool cabinet_only) {
-    SbWinAct a = { pid, cabinet_only, 0 };
+static int sb_close_app_ex_matched(DWORD pid, bool cabinet_only, int *out_matched) {
+    sb_hidden_prune();
+    SbWinAct a = { pid, cabinet_only, 0, 0 };
     EnumWindows(sb_close_win_cb, (LPARAM)&a);
+    if (out_matched) *out_matched = a.matched;
     return a.acted;
 }
 
-static int sb_close_app(DWORD pid) { return sb_close_app_ex(pid, false); }
+static int sb_close_app_ex(DWORD pid, bool cabinet_only) {
+    return sb_close_app_ex_matched(pid, cabinet_only, NULL);
+}
 
 static int sb_hide_app_ex(DWORD pid, bool cabinet_only) {
-    SbWinAct a = { pid, cabinet_only, 0 };
+    SbWinAct a = { pid, cabinet_only, 0, 0 };
     EnumWindows(sb_hide_win_cb, (LPARAM)&a);
     return a.acted;
 }
 
 static int sb_show_app_ex(DWORD pid, bool cabinet_only) {
-    SbWinAct a = { pid, cabinet_only, 0 };
+    sb_hidden_prune();
+    SbWinAct a = { pid, cabinet_only, 0, 0 };
     EnumWindows(sb_show_win_cb, (LPARAM)&a);
     return a.acted;
 }
@@ -2513,8 +2534,11 @@ uint64_t switchblade_mac_kill_process(uint64_t host, uint64_t pid, uint64_t forc
         return (force == 0u && sb_is_explorer_name(img) && sb_close_app_ex(target, true) > 0) ? 1u : 0u;
     }
     if (force != 0u) return sb_terminate_pid(target) ? 1u : 0u;
-    int closed = sb_close_app(target);
+    int matched = 0;
+    int closed = sb_close_app_ex_matched(target, false, &matched);
     if (closed > 0) return 1u;
+    // Never force-kill a process with a live app window whose WM_CLOSE could not be posted.
+    if (matched > 0) return 0u;
     return sb_terminate_pid(target) ? 1u : 0u;
 }
 
@@ -4501,6 +4525,20 @@ void sb_apps_win_test_hidden_clear_mem(void) {
     g_hidden_n = 0u;
     g_hidden_cap = 0u;
     ReleaseSRWLockExclusive(&g_hidden_lock);
+}
+size_t sb_apps_win_test_hidden_count(void) {
+    sb_hidden_prune();
+    AcquireSRWLockShared(&g_hidden_lock);
+    size_t n = g_hidden_n;
+    ReleaseSRWLockShared(&g_hidden_lock);
+    return n;
+}
+int sb_apps_win_test_close_hwnd(HWND h) {
+    DWORD pid = 0u;
+    if (!h || !GetWindowThreadProcessId(h, &pid)) return 0;
+    SbWinAct a = { pid, false, 0, 0 };
+    (void)sb_close_win_cb(h, (LPARAM)&a);
+    return a.acted;
 }
 int sb_apps_win_test_unhide_show_cmd(void) { return SB_UNHIDE_SHOW_CMD; }
 bool sb_apps_win_test_assoc_key(const wchar_t *file, wchar_t *out, size_t cap, bool *is_dir) {

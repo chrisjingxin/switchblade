@@ -84,6 +84,7 @@ priv fn app_currency_page_show(mut st: LauncherState, query: str, sel: u64) {
 
 /// Open the picker on the saved currency.
 priv fn app_open_currency_page(mut st: LauncherState) {
+    app_settings_remember_group(mut st)
     let extra = currency_extra_codes(st.live.rates.table)
     let saved = st.overrides.default_currency.clone()
     let sel: u64 = if rates_fiat_index(std.text.lower(saved)) is .Some(i) {

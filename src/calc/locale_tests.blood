@@ -242,7 +242,7 @@ test "datetime, schedule, and calendar draft formatting follow date order and 12
 }
 
 test "demo and default RootQueryContext stay deterministic en_US and SETTING_ROW_COUNT is unchanged" {
-    assert SETTING_ROW_COUNT == 56
+    assert SETTING_ROW_COUNT == 64
     let ctx = RootQueryContext { now_s: days_from_civil(2026, 11, 25) * DT_DAY_S + 12 * 3600, tz_offset_s: 0, limit: 8 }
     assert ctx.locale == LocaleFormat {}
     let rows = build_root_rows_borrowed(
@@ -404,4 +404,79 @@ test "decimal-comma regions with known currencies match their regional grouping 
         let (fmt, _) = lt_fmt("$tag.UTF-8")
         assert calc_display_in("1234567.5", fmt) == "1,234,567.5"
     }
+}
+
+test "math reads numbers in the region's grouping and decimal style (#1440)" {
+    for (lang, query, want_plain, want_shown) in [
+        ("de_DE", "1500 * 1", "1500", "1.500"),
+        ("de_DE", "1.500 * 2", "3000", "3.000"),
+        ("de_DE", "1.234.000 + 1", "1234001", "1.234.001"),
+        ("de_DE", "1,234 * 2", "2.468", "2,468"),
+        ("de_DE", "1.500,25 * 2", "3000.5", "3.000,5"),
+        ("de_DE", "1.5 * 2", "3", "3"),
+        ("de_DE", "1.500 in hex", "0x5DC", "0x5DC"),
+        ("de_DE", "max(1,2)", "2", "2"),
+        ("fr_FR", "1500 * 1", "1500", "1 500"),
+        ("fr_FR", "1 500 * 2", "3000", "3 000"),
+        ("fr_FR", "1 500,5 + 0,5", "1501", "1 501"),
+        ("de_CH", "1500 * 1", "1500", "1'500"),
+        ("de_CH", "1'500 * 2", "3000", "3'000"),
+        ("en_US", "1,234 * 2", "2468", "2,468"),
+        ("en_US", "1.500 * 2", "3", "3"),
+    ] {
+        let (fmt, _) = lt_fmt("$lang.UTF-8")
+        if eval_calc_in(query, fmt) is .Some(a) {
+            assert a.formatted == want_plain
+            assert calc_display_in(a.formatted, fmt) == want_shown
+        } else {
+            assert false
+        }
+    }
+    let (de, _) = lt_fmt("de_DE.UTF-8")
+    let (fr, _) = lt_fmt("fr_FR.UTF-8")
+    let (ch, _) = lt_fmt("de_CH.UTF-8")
+    let (us, _) = lt_fmt("en_US.UTF-8")
+    assert eval_calc_in("1 500", fr) is .None
+    assert eval_calc_in("1'500", ch) is .None
+    assert eval_calc_in("1.500", de) is .None
+    assert eval_calc_in("1,234 in hex", de) is .None
+    assert eval_calc_in("1.000.23 + 1", de) is .None
+    assert eval_calc_in("1.000.000 + 1", us) is .None
+
+    let ctx = RootQueryContext { now_s: 1795608000, locale: de }
+    let rows = build_root_rows_borrowed(
+        CatalogIndex.new(), SearchIndex.from_entries([]), [], [], [], [], [], [], [], [], [],
+        RateTable.demo(), UsageStore.new(), OverrideStore.new(), "1.500 * 2", SearchScope.Root, ctx,
+    )
+    assert rows.len() > 0 && rows[0].title == "3.000" && rows[0].copy_text == "3000"
+}
+
+test "Indian digit grouping is parsed and formatted for en_IN (#1441)" {
+    let (ind, currency) = lt_fmt("en_IN.UTF-8")
+    assert ind.numbers == NumberStyle.IndianCommaDot && currency == "INR"
+
+    for (query, want) in [
+        ("100,000 * 2", "200000"),
+        ("1,00,000 * 2", "200000"),
+        ("12,34,567 + 1", "1234568"),
+        ("1,23,45,678.5 + 0.5", "12345679"),
+        ("1,5 + 1", "2.5"),
+    ] {
+        assert eval_calc(query) is .Some(CalcAnswer { formatted, .. }) && formatted == want
+        assert eval_calc_in(query, ind) is .Some(CalcAnswer { formatted, .. }) && formatted == want
+    }
+    for bad in ["1,000,50 + 1", "1,23,45 + 1", "123,45,678 + 1", "0,50,000 + 1", "1,00,000,000 + 1", "1,00,000. + 1"] {
+        assert eval_calc(bad) is .None
+        assert eval_calc_in(bad, ind) is .None
+    }
+
+    let want_usd = lt_conv("150,000 inr to usd", currency, ind).title
+    assert lt_conv("1,50,000 inr to usd", currency, ind).title == want_usd
+    assert lt_conv("₹1,50,000 to usd", currency, ind).title == want_usd
+
+    assert calc_display_in("150000", ind) == "1,50,000"
+    assert calc_display_in("1234567.89", ind) == "12,34,567.89"
+    assert calc_display_in("1234", ind) == "1,234"
+    assert calc_display_in("123", ind) == "123"
+    assert lt_conv("2000 usd to inr", currency, ind).title == "1,69,491.53 INR"
 }

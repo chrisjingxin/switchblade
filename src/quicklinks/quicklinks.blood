@@ -20,6 +20,7 @@ pub struct Quicklink {
     pub url: str
     pub symbol: str
     pub app: str = ""
+    pub label: str = ""
 }
 
 pub struct QuicklinkMatch {
@@ -31,6 +32,7 @@ pub struct QuicklinkMatch {
     pub symbol: str
     pub arg: str
     pub is_fallback: bool
+    pub custom_label: bool = false
 }
 
 /// How to open a quicklink URL in a named app: `open -a` on macOS, the app's desktop file on Linux.
@@ -39,7 +41,7 @@ pub struct QuicklinkLaunchCmd {
     pub args: Vec<str>
 }
 
-pub struct QuicklinkInput { pub keyword: str, pub name: str, pub url: str, pub symbol: str = "", pub app: str = "" }
+pub struct QuicklinkInput { pub keyword: str, pub name: str, pub url: str, pub symbol: str = "", pub app: str = "", pub label: str = "" }
 
 priv fn quicklink_make(raw: u32, input: QuicklinkInput) -> Quicklink {
     Quicklink {
@@ -51,6 +53,7 @@ priv fn quicklink_make(raw: u32, input: QuicklinkInput) -> Quicklink {
         url: input.url.clone(),
         symbol: input.symbol.clone(),
         app: input.app.clone(),
+        label: input.label.clone(),
     }
 }
 
@@ -87,10 +90,18 @@ priv fn quicklink_url_with_args(link: Quicklink, arg: str, fields: Vec<TemplateF
     tpl_expand_quicklink(link.url, arg, fields, values)
 }
 
-/// The row title for a search: `Search GitHub for "switchblade"`, or the bare name for a blank argument.
+/// The row title for a quicklink with input: uses `link.label` when set (replacing `{query}` if
+/// present, else `<label> "<arg>"`), otherwise `Search <name> for "<arg>"`. Blank input returns `name`.
 priv fn quicklink_search_title(link: Quicklink, arg: str) -> str {
     let trimmed: str = std.text.trim(arg)
-    if trimmed.len() == 0 { link.name.clone() } else { "Search ${link.name} for \"$trimmed\"" }
+    if trimmed.len() == 0 { return link.name.clone() }
+    let lbl: str = std.text.trim(link.label)
+    if lbl.len() == 0 { return "Search ${link.name} for \"$trimmed\"" }
+    if std.text.contains(lbl, QUICKLINK_QUERY_TOKEN) {
+        std.text.replace(lbl, QUICKLINK_QUERY_TOKEN, trimmed)
+    } else {
+        "$lbl \"$trimmed\""
+    }
 }
 
 priv fn quicklink_key(link: Quicklink) -> str {
@@ -148,6 +159,7 @@ priv fn quicklink_match_query(link: Quicklink, arg: str, is_fallback: bool) -> Q
         symbol: link.symbol.clone(),
         arg: arg.clone(),
         is_fallback,
+        custom_label: std.text.trim(link.label).len() > 0,
     }
 }
 

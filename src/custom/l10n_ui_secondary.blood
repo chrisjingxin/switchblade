@@ -254,6 +254,8 @@ priv fn l10n_ui_secondary(raw: str) -> Option<str> {
         "Files hidden from search" => .Some("搜索中已隐藏文件")
         "Ignore API Keys & Secrets on" => .Some("已开启忽略 API 密钥与敏感信息")
         "Ignore API Keys & Secrets off" => .Some("已关闭忽略 API 密钥与敏感信息")
+        "Clipboard encryption on" => .Some("剪贴板加密已开启")
+        "Clipboard encryption off" => .Some("剪贴板加密已关闭")
         "Link Previews on" => .Some("链接预览已开启")
         "Link Previews off" => .Some("链接预览已关闭")
         "Hidden from screen share" => .Some("已在屏幕共享中隐藏")

@@ -25,6 +25,8 @@ pub enum NumberStyle {
     SpaceComma,
     /// `1'234.56`.
     ApostropheDot,
+    /// `12,34,567.89` (Indian lakh/crore grouping).
+    IndianCommaDot,
 }
 
 /// Compact, copyable formatting conventions resolved from the host locale at boot.
@@ -196,6 +198,7 @@ priv fn locale_number_style(lang: str, reg: str) -> NumberStyle {
         return if lang == "fr" { NumberStyle.SpaceComma } else { NumberStyle.DotComma }
     }
     match reg {
+        "IN" => return NumberStyle.IndianCommaDot
         "CH" | "LI" => return NumberStyle.ApostropheDot
         "FR" | "MC" | "SE" | "NO" | "FI" | "PL" | "CZ" | "SK" | "HU" | "RU" | "UA" | "BY" | "BG"
         | "EE" | "LV" | "LT" | "PT" | "ZA" | "KZ" | "UZ" | "GE" | "AM" | "SN" | "CI" | "BJ" | "BF"
@@ -422,7 +425,7 @@ priv fn locale_apply_default_currency(mut ov: OverrideStore, locale_currency: st
 @budget(max_heap_allocs: 0)
 priv fn locale_number_seps(style: NumberStyle) -> (u8, u8) {
     match style {
-        NumberStyle.CommaDot => (',', '.')
+        NumberStyle.CommaDot | NumberStyle.IndianCommaDot => (',', '.')
         NumberStyle.DotComma => ('.', ',')
         NumberStyle.SpaceComma => (' ', ',')
         NumberStyle.ApostropheDot => ('\'', '.')
@@ -438,7 +441,9 @@ priv fn locale_group_number(digits: str, style: NumberStyle) -> str {
     let buf = std.bytes.Bytes.with_capacity(digits.len() + 4)
     if start > 0 { buf.push_byte('-') }
     for i: u64 in start..end {
-        if i > start && (end - i) % 3 == 0 { buf.push_byte(grp) }
+        let rem = end - i
+        let sep = if style is NumberStyle.IndianCommaDot { rem == 3 || (rem > 3 && (rem - 3) % 2 == 0) } else { rem % 3 == 0 }
+        if i > start && sep { buf.push_byte(grp) }
         buf.push_byte(digits.byte(i))
     }
     if end < digits.len() {

@@ -407,6 +407,18 @@ priv fn l10n_ui_core(raw: str) -> Option<str> {
         "Paused" => .Some("已暂停")
         "Local" => .Some("本地")
         "Current time and date · Updates every minute" => .Some("当前时间与日期 · 每分钟更新")
+        "Window Management" => .Some("窗口管理")
+        "Updates & Feedback" => .Some("更新与反馈")
+        "More" => .Some("更多")
+        "Indexing & Results" => .Some("索引与结果")
+        "Limits & Ignore Rules" => .Some("限制与忽略规则")
+        "Glass & Motion" => .Some("玻璃与动效")
+        "Dock, currency, emoji, import" => .Some("程序坞、货币、表情与导入")
+        "Currency, emoji" => .Some("货币与表情")
+        "Folders, patterns, labels" => .Some("文件夹、规则与标签")
+        "Why Off?" => .Some("为何关闭？")
+        "Paste File" => .Some("粘贴文件")
+        "Show in Folder" => .Some("在文件夹中显示")
         _ => .None
     }
 }

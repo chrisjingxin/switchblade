@@ -6,6 +6,7 @@
 // an unsupported backend so Switchblade can say so instead of failing silently.
 #define _GNU_SOURCE
 #include "os_linux_internal.h"
+#include "os_linux_wm_extents.h"
 #include "os_linux_wm_strut.h"
 #include <inttypes.h>
 #include <stdarg.h>
@@ -456,6 +457,7 @@ static void wm_x11_metrics(WmOut *o) {
     xcb_atom_t a_desktop = wm_atom(c, "_NET_WM_WINDOW_TYPE_DESKTOP");
     xcb_atom_t a_pid = wm_atom(c, "_NET_WM_PID");
     xcb_atom_t a_ext = wm_atom(c, "_NET_FRAME_EXTENTS");
+    xcb_atom_t a_gtk = wm_atom(c, "_GTK_FRAME_EXTENTS");
 
     static uint32_t clients[WM_MAX_CLIENTS];
     uint32_t ncl = wm_prop32(c, root, wm_atom(c, "_NET_CLIENT_LIST_STACKING"), clients, WM_MAX_CLIENTS);
@@ -531,14 +533,14 @@ static void wm_x11_metrics(WmOut *o) {
             uint32_t ns = wm_prop32(c, w, a_state, states, 16);
             uint32_t pid = 0;
             (void)wm_prop32(c, w, a_pid, &pid, 1);
-            uint32_t ext[4] = { 0, 0, 0, 0 };
+            uint32_t ext[4] = { 0 }, gtk[4] = { 0 };
             if (wm_prop32(c, w, a_ext, ext, 4) != 4) memset(ext, 0, sizeof(ext));
+            if (wm_prop32(c, w, a_gtk, gtk, 4) != 4) memset(gtk, 0, sizeof(gtk));
             char cls[96];
             wm_x11_class(c, w, cls, sizeof(cls));
-            int32_t x = (int32_t)tr->dst_x - (int32_t)ext[0];
-            int32_t y = (int32_t)tr->dst_y - (int32_t)ext[2];
-            uint32_t ww = (uint32_t)g->width + ext[0] + ext[1];
-            uint32_t hh = (uint32_t)g->height + ext[2] + ext[3];
+            int32_t x = 0, y = 0;
+            uint32_t ww = 0, hh = 0;
+            os_lin_x11_visible_rect(tr->dst_x, tr->dst_y, g->width, g->height, ext, gtk, &x, &y, &ww, &hh);
             wm_put(o, "WIN\t%u\t%u\t%d\t%d\t%u\t%u\t%d\t%d\t%s\n", w, pid, x, y, ww, hh,
                    wm_has_atom(states, ns, a_fs) ? 1 : 0, wm_has_atom(states, ns, a_hidden) ? 1 : 0, cls);
             emitted++;
@@ -600,16 +602,15 @@ static uint64_t wm_x11_apply(uint64_t wid, float x, float y, float w, float h, u
         wm_x11_send(c, root, win, a_state, WM_STATE_REMOVE, wm_atom(c, "_NET_WM_STATE_MAXIMIZED_VERT"),
                     wm_atom(c, "_NET_WM_STATE_MAXIMIZED_HORZ"), WM_SOURCE_PAGER, 0);
         wm_x11_send(c, root, win, a_state, WM_STATE_REMOVE, a_fs, 0, WM_SOURCE_PAGER, 0);
-        uint32_t ext[4] = { 0, 0, 0, 0 };
+        uint32_t ext[4] = { 0 }, gtk[4] = { 0 };
         if (wm_prop32(c, win, wm_atom(c, "_NET_FRAME_EXTENTS"), ext, 4) != 4) memset(ext, 0, sizeof(ext));
-        int32_t cw = wm_round(w) - (int32_t)(ext[0] + ext[1]);
-        int32_t ch = wm_round(h) - (int32_t)(ext[2] + ext[3]);
-        if (cw < 1) cw = 1;
-        if (ch < 1) ch = 1;
+        if (wm_prop32(c, win, wm_atom(c, "_GTK_FRAME_EXTENTS"), gtk, 4) != 4) memset(gtk, 0, sizeof(gtk));
+        int32_t mx = 0, my = 0, cw = 0, ch = 0;
+        os_lin_x11_moveresize_rect(wm_round(x), wm_round(y), wm_round(w), wm_round(h), ext, gtk, &mx, &my, &cw, &ch);
         // NorthWest gravity: x/y name the frame's outer top-left; width/height are the client's.
         uint32_t flags = 1u | (1u << 8) | (1u << 9) | (1u << 10) | (1u << 11) | (WM_SOURCE_PAGER << 12);
-        wm_x11_send(c, root, win, wm_atom(c, "_NET_MOVERESIZE_WINDOW"), flags, (uint32_t)wm_round(x),
-                    (uint32_t)wm_round(y), (uint32_t)cw, (uint32_t)ch);
+        wm_x11_send(c, root, win, wm_atom(c, "_NET_MOVERESIZE_WINDOW"), flags,
+                    (uint32_t)mx, (uint32_t)my, (uint32_t)cw, (uint32_t)ch);
         ok = 1;
     } else if (op == WM_OP_EXIT_FS || op == WM_OP_ENTER_FS) {
         wm_x11_send(c, root, win, a_state, op == WM_OP_ENTER_FS ? WM_STATE_ADD : WM_STATE_REMOVE, a_fs, 0, WM_SOURCE_PAGER, 0);
@@ -641,10 +642,10 @@ static uint64_t wm_hypr_apply(uint64_t addr, float x, float y, float w, float h,
         rh = wm_round(h);
     }
     bool lua = atomic_load_explicit(&g_wm_hypr_lua_mode, memory_order_relaxed);
-    char cmd[512];
+    char cmd[768];
     size_t expected = wm_hypr_format_cmd(cmd, sizeof(cmd), lua, addr, rx, ry, rw, rh, op);
     if (expected == 0) return 0;
-    // Fits a 3-command batch of Hyprland Lua syntax-error replies (~200 B each) so
+    // Fits a 5-command batch of Hyprland Lua syntax-error replies (~200 B each) so
     // wm_read_all does not drop the reply on overflow before Lua mode is detected.
     char reply[2048];
     size_t rlen = wm_hypr_request(cmd, reply, sizeof(reply));
@@ -715,7 +716,7 @@ static uint64_t wm_sway_apply(uint64_t con_id, float x, float y, float w, float 
     int n = 0;
     if (op == WM_OP_SET_FRAME) {
         n = snprintf(cmd, sizeof(cmd),
-                     "[con_id=%" PRIu64 "] floating enable, resize set width %d px height %d px, move absolute position %d px %d px",
+                     "[con_id=%" PRIu64 "] fullscreen disable, floating enable, resize set width %d px height %d px, move absolute position %d px %d px",
                      con_id, wm_round(w), wm_round(h), wm_round(x), wm_round(y));
     } else if (op == WM_OP_EXIT_FS || op == WM_OP_ENTER_FS) {
         n = snprintf(cmd, sizeof(cmd), "[con_id=%" PRIu64 "] fullscreen %s", con_id, op == WM_OP_ENTER_FS ? "enable" : "disable");

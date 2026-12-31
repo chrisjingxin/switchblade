@@ -266,6 +266,30 @@ test "non-UTF-8 HTML pages decode using BOM, Content-Type charset, or meta presc
     assert fb_job.meta.title == "espa\u{00f1}ol"
 }
 
+test "GBK, GB18030, Big5, EUC-KR, ISO-8859-2, Windows-1250, and Windows-1254 HTML titles decode" {
+    // GBK, GB2312, and GB18030 (2-byte, 0x80 Euro, 4-byte BMP/PUA/non-BMP, and invalid 4-byte recovery).
+    assert lp_charset_title("text/html; charset=gbk", "", [0xd6, 0xd0, 0xb9, 0xd8, 0xb4, 0xe5, 0xd4, 0xda, 0xcf, 0xdf]) == "\u{4e2d}\u{5173}\u{6751}\u{5728}\u{7ebf}"
+    assert lp_charset_title("text/html", "<meta charset=\"gb2312\">", [0xd6, 0xd0, 0xce, 0xc4]) == "\u{4e2d}\u{6587}"
+    assert lp_charset_title("text/html; charset=gb18030", "", [0x80, 0xd6, 0xd0, 0x94, 0x39, 0xda, 0x33]) == "\u{20ac}\u{4e2d}\u{1f4a9}"
+    let gb_pua: Vec<u8> = [0x81, 0x35, 0xf4, 0x37]
+    assert lp_decode_html_bytes(gb_pua.view_of(), "text/html; charset=gb18030") == "\u{e7c7}"
+    let gb_bad: Vec<u8> = [0x81, 0x30, 0x41]
+    assert lp_decode_html_bytes(gb_bad.view_of(), "text/html; charset=gb18030") == "\u{fffd}0A"
+    // EUC-KR (including ks_c_5601-1987 alias and Unified Hangul Code).
+    assert lp_charset_title("text/html; charset=euc-kr", "", [0xc7, 0xd1, 0xb1, 0xdb]) == "\u{d55c}\u{ae00}"
+    assert lp_charset_title("text/html", "<meta http-equiv=\"Content-Type\" content=\"text/html; charset=ks_c_5601-1987\">", [0x81, 0x41, 0xc7, 0xd1]) == "\u{ac02}\u{d55c}"
+    // Big5 (standard, HKSCS Plane 2, and HKSCS two-code-point sequence).
+    assert lp_charset_title("text/html; charset=big5", "", [0xa4, 0xa4, 0xa4, 0xe5]) == "\u{4e2d}\u{6587}"
+    assert lp_charset_title("text/html; charset=big5-hkscs", "", [0x8a, 0x40, 0x88, 0x62]) == "\u{27d84}\u{00ca}\u{0304}"
+    // Central European and Turkish single-byte encodings.
+    assert lp_charset_title("text/html; charset=iso-8859-2", "", [0xa3, 0xf3, 0x64, 0xbc]) == "\u{0141}\u{00f3}d\u{017a}"
+    assert lp_charset_title("text/html; charset=windows-1250", "", [0xa3, 0xf3, 0x64, 0x9f]) == "\u{0141}\u{00f3}d\u{017a}"
+    assert lp_charset_title("text/html; charset=windows-1254", "", [0xdd, 0x73, 0x74, 0x61, 0x6e, 0x62, 0x75, 0x6c]) == "\u{0130}stanbul"
+    assert lp_charset_title("text/html; charset=iso-8859-9", "", [0xd0, 0xde, 0xf0, 0xfd, 0xfe]) == "\u{011e}\u{015e}\u{011f}\u{0131}\u{015f}"
+    let tr_c1: Vec<u8> = [0x8e, 0x9e]
+    assert lp_decode_html_bytes(tr_c1.view_of(), "text/html; charset=windows-1254") == "\u{008e}\u{009e}"
+}
+
 test "numeric character references 0x80..0x9f map through HTML5 Windows-1252 table" {
     let t = (lp_parse_og_html("<html><head><title>It&#146;s here &#150; &#147;now&#148;&#133; &#128;5 &#x97; &#153;</title></head></html>", "example.com") ?? LpMeta {}).title
     assert t == "It\u{2019}s here \u{2013} \u{201c}now\u{201d}\u{2026} \u{20ac}5 \u{2014} \u{2122}"

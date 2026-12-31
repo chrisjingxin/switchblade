@@ -588,13 +588,16 @@ priv fn app_plugin_inline_try_shortcut(
     host: HostHandle,
     key: u32,
     mods: KeyMods,
+    is_repeat: bool,
     now_ns: u64,
 ) -> bool needs { AppServices, std.sys.Clock } {
     if !(root_selected_kind(st) is .Some(DisplayRowKind.PluginInline)) { return false }
     let uri_key = st.rows[st.selected].plugin_uri.clone()
     let item_id = st.rows[st.selected].plugin_item_id.clone()
     if plugin_inline_shortcut_action(st.live.plugin_root, uri_key, item_id, key, mods) is .Some((action_id, target_id, _)) {
-        app_plugin_inline_trigger_action(mut st, host, uri_key, action_id, target_id, now_ns)
+        if !is_repeat {
+            app_plugin_inline_trigger_action(mut st, host, uri_key, action_id, target_id, now_ns)
+        }
         return true
     }
     false

@@ -37,6 +37,8 @@ priv fn cst_serve(
             sim_http_resp(r.req_id, 200, "{\"version\":\"2.6.7\",\"pid\":42}", 0)
         } else if r.url.contains("/api/session?") {
             sim_http_resp(r.req_id, 200, sessions_json, 0)
+        } else if r.method == "POST" && r.url.ends_with("/api/session") {
+            sim_http_resp(r.req_id, 200, "{\"data\":{\"id\":\"ses_srv_${r.req_id}\"}}", 0)
         } else {
             sim_http_resp(r.req_id, 200, "{\"data\":{}}", 0)
         }

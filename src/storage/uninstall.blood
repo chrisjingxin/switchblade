@@ -51,7 +51,9 @@ pub struct UninstallDone {
 priv fn app_path_is_protected_for_uninstall(path: str, title: str) -> bool {
     if app_path_is_self(path, title) { return true }
     let low = std.text.lower(std.text.trim(path))
-    if low.len() == 0 || !std.text.starts_with(low, "/") || !std.text.ends_with(low, ".app") { return true }
+    // Reject non-apps, bare "/.app" names, and apps nested inside another .app (matching uninstall_mac.m).
+    if low.len() == 0 || !std.text.starts_with(low, "/") || !std.text.ends_with(low, ".app")
+        || std.text.ends_with(low, "/.app") || low.contains(".app/") { return true }
     std.text.starts_with(low, "/system/")
         || std.text.starts_with(low, "/usr/")
         || std.text.starts_with(low, "/bin/")

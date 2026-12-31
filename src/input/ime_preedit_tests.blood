@@ -67,6 +67,20 @@ test "Root IME preedit stays out of st.query, updates preview, and clears on emp
             assert st.input.preedit.cursor == 2
             ime_dispatch_commit(mut st, mut vs, host, "việt", true, 600)
             assert st.query == "go việt" && st.input.preedit.marked == ""
+
+            // Press-and-hold accent replacement: Backspace before Commit (number key) or Preedit (arrows).
+            app_set_query_plain(mut st, "o")
+            app_handle_key(mut st, mut vs, host, KEY_BACKSPACE, 0, 610)
+            ime_dispatch_commit(mut st, mut vs, host, "ò", false, 620)
+            assert st.query == "ò" && st.input.preedit.marked == ""
+
+            app_set_query_plain(mut st, "o")
+            app_handle_key(mut st, mut vs, host, KEY_BACKSPACE, 0, 630)
+            ime_preedit_at(mut st, mut vs, host, "ò", 2, 2, 640)
+            assert st.query == "" && st.input.preedit.preview == "ò"
+            ime_preedit_at(mut st, mut vs, host, "", 0, 0, 650)
+            ime_dispatch_commit(mut st, mut vs, host, "ò", true, 660)
+            assert st.query == "ò" && st.input.preedit.marked == ""
         }
     }
 }
@@ -82,12 +96,16 @@ test "Root IME preedit clears on Escape, hide, mode switch, query reset, blur, a
             st.visible = true
             app_set_query_plain(mut st, "abc")
 
-            // Stray Backspace / Down / Return while composing do not mutate query or selection.
+            // Stray Backspace / Down / Return / Control keys while composing do not mutate query or selection.
             ime_preedit_at(mut st, mut vs, host, "ni", 2, 2, 100)
             let sel_before = st.selected
             app_handle_key(mut st, mut vs, host, KEY_BACKSPACE, 0, 110)
             app_handle_key(mut st, mut vs, host, KEY_DOWN, 0, 120)
             app_handle_key(mut st, mut vs, host, KEY_RETURN, 0, 130)
+            app_handle_key(mut st, mut vs, host, 'v', MOD_CTRL, 131)
+            app_handle_key(mut st, mut vs, host, 'k', MOD_CTRL, 132)
+            app_handle_key(mut st, mut vs, host, 'n', MOD_CTRL, 133)
+            app_handle_key(mut st, mut vs, host, KEY_ESCAPE, MOD_CTRL, 134)
             assert st.query == "abc" && st.selected == sel_before && st.input.preedit.marked == "ni"
 
             // Escape falling through discards preedit without clearing st.query or hiding the panel.

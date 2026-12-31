@@ -727,6 +727,9 @@ static void test_cosmic_paste_tool_selection(const char *root) {
     printf("PASS test_cosmic_paste_tool_selection\n");
 }
 
+#include "clip_paste_xterm_test_cases.h"
+#include "clip_paste_cosmic_test_cases.h"
+
 int main(void) {
     signal(SIGPIPE, SIG_IGN);
     // Isolate paste-tool selection from the caller's desktop session.
@@ -744,6 +747,7 @@ int main(void) {
     test_paste_waits_for_focus_delay(root);
     test_failing_and_timeout_wl_copy_fail_closed(root);
     test_e2e_terminal_chords(root);
+    test_primary_paste_terminals(root);
     // #1380: X11 Copy File payloads and TARGETS cover Thunar, Nemo (GNOME), and Caja (MATE).
     {
         char uri[256], cp[256];
@@ -767,6 +771,7 @@ int main(void) {
     }
     test_paste_back_file_uri_and_fail_closed(root);
     test_cosmic_paste_tool_selection(root);
+    test_cosmic_focus_wait_and_chords(root);
 
     char cmd[128];
     snprintf(cmd, sizeof(cmd), "/bin/rm -rf '%s'", root);

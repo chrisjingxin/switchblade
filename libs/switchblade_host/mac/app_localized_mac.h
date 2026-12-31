@@ -4,8 +4,56 @@
 #pragma once
 #import <Foundation/Foundation.h>
 #include <dirent.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include "switchblade_mac_util.h"
+
+// Resolve Info.plist and the resources directory for a canonical macOS app package
+// (Contents/Info.plist, Contents/Resources) or a wrapped iOS/iPadOS app from the App Store
+// (WrappedBundle -> Wrapper/<Name>.app). Fails closed to the standard macOS paths on any
+// symlink escape, traversal, or non-regular Info.plist.
+static inline NSString *sb_app_info_paths(NSString *canon, NSString **out_res_dir) {
+    NSString *mac_res = [canon stringByAppendingPathComponent:@"Contents/Resources"];
+    NSString *mac_info = [canon stringByAppendingPathComponent:@"Contents/Info.plist"];
+    if (out_res_dir) *out_res_dir = mac_res;
+    if (!canon.length) return mac_info;
+
+    struct stat st;
+    NSString *contents = [canon stringByAppendingPathComponent:@"Contents"];
+    if (lstat(contents.fileSystemRepresentation, &st) == 0 || errno != ENOENT) return mac_info;
+
+    NSString *wrapper = [canon stringByAppendingPathComponent:@"Wrapper"];
+    if (lstat(wrapper.fileSystemRepresentation, &st) != 0 || !S_ISDIR(st.st_mode)) return mac_info;
+
+    NSString *link = [canon stringByAppendingPathComponent:@"WrappedBundle"];
+    if (lstat(link.fileSystemRepresentation, &st) != 0 || !S_ISLNK(st.st_mode)) return mac_info;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *dest = [fm destinationOfSymbolicLinkAtPath:link error:nil];
+    if (!dest.length || [dest hasPrefix:@"/"] || [dest.pathComponents containsObject:@".."]) return mac_info;
+
+    char wrap_real[PATH_MAX];
+    char resolved[PATH_MAX];
+    if (!realpath(wrapper.fileSystemRepresentation, wrap_real) ||
+        !realpath(link.fileSystemRepresentation, resolved)) return mac_info;
+    NSString *wrap_dir = [fm stringWithFileSystemRepresentation:wrap_real length:strlen(wrap_real)];
+    NSString *target = [fm stringWithFileSystemRepresentation:resolved length:strlen(resolved)];
+    NSString *wrap_prefix = [wrap_dir.decomposedStringWithCanonicalMapping stringByAppendingString:@"/"];
+    NSString *target_norm = target.decomposedStringWithCanonicalMapping;
+    if (!target_norm.length || ![target_norm hasPrefix:wrap_prefix]) return mac_info;
+    NSString *rel = [target_norm substringFromIndex:wrap_prefix.length];
+    if (!rel.length || [rel hasPrefix:@"."] || [rel containsString:@"/"]) return mac_info;
+    if (![target.lowercaseString hasSuffix:@".app"] ||
+        lstat(target.fileSystemRepresentation, &st) != 0 || !S_ISDIR(st.st_mode)) return mac_info;
+
+    NSString *info = [target stringByAppendingPathComponent:@"Info.plist"];
+    if (lstat(info.fileSystemRepresentation, &st) != 0 || !S_ISREG(st.st_mode)) return mac_info;
+    if (out_res_dir) *out_res_dir = target;
+    return info;
+}
 
 static inline uint64_t sb_app_lang_fingerprint(NSArray<NSString *> *preferred_langs) {
     NSString *joined = [preferred_langs componentsJoinedByString:@","] ?: @"";
@@ -60,9 +108,11 @@ static inline void sb_app_add_localized_names(NSString *app_path,
                                               NSString *stem,
                                               NSMutableArray<NSString *> *alts) {
     if (preferred_langs.count == 0) return;
-    NSString *res = [app_path stringByAppendingPathComponent:@"Contents/Resources"];
+    NSString *res = nil;
+    (void)sb_app_info_paths(app_path, &res);
+    if (!res || g2_path_is_dataless(res.fileSystemRepresentation)) return;
     NSString *lt_path = [res stringByAppendingPathComponent:@"InfoPlist.loctable"];
-    if (access(lt_path.fileSystemRepresentation, R_OK) == 0) {
+    if (!g2_path_is_dataless(lt_path.fileSystemRepresentation) && access(lt_path.fileSystemRepresentation, R_OK) == 0) {
         NSDictionary *lt = [NSDictionary dictionaryWithContentsOfFile:lt_path];
         if ([lt isKindOfClass:[NSDictionary class]]) {
             NSMutableArray<NSString *> *avail = [NSMutableArray arrayWithCapacity:lt.count];
@@ -94,7 +144,7 @@ static inline void sb_app_add_localized_names(NSString *app_path,
     for (NSString *loc in sb_app_pick_localizations(lprojs, preferred_langs)) {
         NSString *sp = [res stringByAppendingPathComponent:
             [NSString stringWithFormat:@"%@.lproj/InfoPlist.strings", loc]];
-        if (access(sp.fileSystemRepresentation, R_OK) != 0) continue;
+        if (g2_path_is_dataless(sp.fileSystemRepresentation) || access(sp.fileSystemRepresentation, R_OK) != 0) continue;
         sb_app_add_name_keys(alts, [NSDictionary dictionaryWithContentsOfFile:sp], stem);
     }
 }

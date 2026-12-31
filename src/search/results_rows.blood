@@ -134,7 +134,7 @@ priv fn row_from_quicklink_match(m: QuicklinkMatch, stratum: u64) -> DisplayRow 
         kind: DisplayRowKind.Quicklink,
         title: m.title.clone(),
         subtitle: m.subtitle.clone(),
-        kind_label: if m.is_fallback && m.arg.len() > 0 { "Search Web" } else { "Quicklink" },
+        kind_label: if m.is_fallback && m.arg.len() > 0 && !m.custom_label { "Search Web" } else { "Quicklink" },
         copy_text: m.url.clone(),
         uri_key: if !m.is_fallback && m.arg.len() == 0 { m.key.clone() } else { "" },
         rank_key: rk,

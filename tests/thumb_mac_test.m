@@ -16,11 +16,30 @@
 static _Atomic uint64_t g_fake_now_ns = 100uLL * 1000000000uLL;
 static uint64_t fake_mono_ns(void) { return atomic_load(&g_fake_now_ns); }
 
+static _Atomic bool g_fake_dataless = false;
+static _Atomic int g_img_src_calls = 0;
+static _Atomic int g_img_src_policy = -1;
+static bool fake_path_bytes_dataless(const uint8_t *bytes, size_t len) {
+    if (atomic_load(&g_fake_dataless)) return true;
+    return g2_path_bytes_dataless(bytes, len);
+}
+static CGImageSourceRef fake_img_src_with_url(CFURLRef url, CFDictionaryRef opts) {
+    atomic_fetch_add(&g_img_src_calls, 1);
+    atomic_store(&g_img_src_policy,
+                 getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_THREAD));
+    return CGImageSourceCreateWithURL(url, opts);
+}
+
 #define g2_mono_ns fake_mono_ns
+#define g2_path_bytes_dataless fake_path_bytes_dataless
+#define CGImageSourceCreateWithURL fake_img_src_with_url
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnullability-completeness"
+#include "clip_blob_mem.c"
 #include "thumb_mac.m"
 #pragma clang diagnostic pop
+#undef CGImageSourceCreateWithURL
+#undef g2_path_bytes_dataless
 #undef g2_mono_ns
 
 static _Atomic bool g_online = false;
@@ -198,6 +217,34 @@ int main(void) {
         NSString *dir = @(base);
         test_favicon_retry(dir);
         test_edited_file_refreshes(dir);
+        {
+            NSString *cloud = [dir stringByAppendingPathComponent:@"cloud.png"];
+            write_solid_png(cloud, 10, 20, 30, YES);
+            const char *cp = cloud.fileSystemRepresentation;
+            uint16_t ow = 0, oh = 0;
+            int orig = getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_THREAD);
+            assert(setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_THREAD,
+                                  IOPOL_MATERIALIZE_DATALESS_FILES_ON) == 0);
+            atomic_store(&g_img_src_calls, 0);
+            atomic_store(&g_fake_dataless, true);
+            assert(decode_thumb_straight_rgba(SWITCHBLADE_THUMB_CARD, (const uint8_t *)cp, strlen(cp),
+                                              32, 32, 0, 1.0f, &ow, &oh) == NULL);
+            assert(atomic_load(&g_img_src_calls) == 0);
+            assert(getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_THREAD) ==
+                   IOPOL_MATERIALIZE_DATALESS_FILES_ON);
+
+            atomic_store(&g_fake_dataless, false);
+            atomic_store(&g_img_src_policy, -1);
+            uint8_t *rgba = decode_thumb_straight_rgba(SWITCHBLADE_THUMB_CARD, (const uint8_t *)cp, strlen(cp),
+                                                       32, 32, 0, 1.0f, &ow, &oh);
+            assert(rgba != NULL);
+            free(rgba);
+            assert(atomic_load(&g_img_src_calls) == 1);
+            assert(atomic_load(&g_img_src_policy) == IOPOL_MATERIALIZE_DATALESS_FILES_OFF);
+            assert(getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_THREAD) ==
+                   IOPOL_MATERIALIZE_DATALESS_FILES_ON);
+            assert(setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_THREAD, orig) == 0);
+        }
         [NSFileManager.defaultManager removeItemAtPath:dir error:nil];
         printf("thumb_mac_test: OK\n");
     }

@@ -435,6 +435,27 @@ priv fn l10n_ui_dynamic(raw: str) -> Option<str> {
         }
     }
 
+    // Settings nested group summaries
+    if l10n_strip_suffix(raw, " gaps") is .Some(x) {
+        return .Some("$x 间距")
+    }
+    if find_sub_from(raw, " of ", 0) is .Some(sep) {
+        if l10n_strip_suffix(raw[sep + 4..raw.len()], " granted") is .Some(total) {
+            let granted = raw[0..sep]
+            if l10n_is_digits(granted) && l10n_is_digits(total) {
+                return .Some("已授权 $granted/$total 项")
+            }
+        }
+    }
+    if find_sub_from(raw, " items, ", 0) is .Some(sep) {
+        let count = raw[0..sep]
+        let limit = raw[sep + 8..raw.len()]
+        if l10n_is_digits(count) && limit.len() > 0 {
+            let limit_zh = l10n_ui_text_opt(limit) ?? limit.clone()
+            return .Some("$count 项，$limit_zh")
+        }
+    }
+
     // Relative time suffixes
     if raw == "Just now" || raw == "just now" { return .Some("刚刚") }
     if l10n_strip_suffix(raw, "s ago") is .Some(n) {

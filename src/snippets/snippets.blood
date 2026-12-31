@@ -169,6 +169,11 @@ priv fn snippet_key(s: Snippet) -> str {
     }
 }
 
+priv fn snippet_has_key(st: SnippetStore, key: str) -> bool {
+    for s in st.items { if snippet_key(s) == key { return true } }
+    false
+}
+
 /// The header line, then one `keyword\tname\tsymbol\tcontent` line per snippet with every field escaped.
 pub fn SnippetStore.encode_tsv(st: SnippetStore) -> str {
     let buf = std.bytes.Bytes.with_capacity(64 + st.items.len() * 96)

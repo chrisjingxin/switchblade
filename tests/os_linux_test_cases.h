@@ -334,6 +334,7 @@ static void test_spawn_env_terminal_and_url(const char *root) {
     char pwn[256];
     snprintf(pwn, sizeof(pwn), "%s/pwned", root);
     write_script(bin, "foot", script);
+    setenv("WAYLAND_DISPLAY", "wayland-0", 1);
     char bad_term[384];
     snprintf(bad_term, sizeof(bad_term), "/nonexistent/term; /bin/touch %s", pwn);
     setenv("TERMINAL", bad_term, 1);

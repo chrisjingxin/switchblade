@@ -739,7 +739,84 @@ static void test_x11_live(void) {
     printf("PASS test_x11_live\n");
 }
 
+#include "ctl_framing.h"
+
+typedef struct { const char *s; const uint8_t *r; size_t rl; uint8_t *o; size_t oc; uint64_t ret; } LinCtlJob;
+static void *lin_ctl_worker(void *a) {
+    LinCtlJob *j = (LinCtlJob *)a;
+    j->ret = switchblade_mac_ctl_call((const uint8_t *)j->s, strlen(j->s), j->r, j->rl, j->o, j->oc);
+    return NULL;
+}
+static char *lin_ctl_json(const char *pre, size_t n) {
+    size_t pl = strlen(pre);
+    char *s = (char *)malloc(n + 1u);
+    CHECK(s && n > pl + 2u);
+    memcpy(s, pre, pl);
+    memset(s + pl, 'x', n - pl - 2u);
+    s[n - 2u] = '"'; s[n - 1u] = '}'; s[n] = '\0';
+    return s;
+}
+static uint64_t lin_ctl_take(uint8_t **out, size_t *olen, bool *grew) {
+    uint8_t probe[4096];
+    *grew = false;
+    for (int i = 0; i < 400; i++) {
+        uint64_t n = switchblade_mac_ctl_take(1, probe, sizeof(probe));
+        if (n == 0u) { sleep_ms(5); continue; }
+        uint8_t *b = (uint8_t *)malloc((size_t)(n <= sizeof(probe) ? n + 1u : n));
+        CHECK(b != NULL);
+        uint64_t got = n;
+        if (n <= sizeof(probe)) { memcpy(b, probe, (size_t)n); b[n] = '\0'; }
+        else { *grew = true; got = switchblade_mac_ctl_take(1, b, n); CHECK(got > 0u && got < n); }
+        *out = b; *olen = (size_t)got;
+        return strtoull((const char *)b, NULL, 10);
+    }
+    return 0u;
+}
+static void test_ctl_large_and_oversize(const char *root) {
+    char sock[256]; snprintf(sock, sizeof(sock), "%s/ctl.sock", root);
+    uint8_t eout[256];
+    size_t oreq_n = (size_t)SB_CTL_MAX_REQ + 1u, ocap = (size_t)SB_CTL_MAX_RESP + 1u;
+    char *oreq = lin_ctl_json("{\"op\":\"x\",\"v\":\"", oreq_n);
+    CHECK(switchblade_mac_ctl_call((const uint8_t *)sock, strlen(sock), (const uint8_t *)oreq, oreq_n, eout, sizeof(eout)) == 0u);
+    CHECK(switchblade_mac_ctl_start(1, (const uint8_t *)sock, strlen(sock)) == 1u);
+    uint8_t *out = (uint8_t *)malloc(ocap); CHECK(out != NULL);
+    char *req = lin_ctl_json("{\"op\":\"snippets.add\",\"content\":\"", 70000u);
+    char *resp = lin_ctl_json("{\"ok\":true,\"data\":\"", 350000u);
+    LinCtlJob j = { sock, (const uint8_t *)req, 70000u, out, ocap, 0u };
+    pthread_t th; CHECK(pthread_create(&th, NULL, lin_ctl_worker, &j) == 0);
+    uint8_t *tk = NULL; size_t tkn = 0u; bool grew = false;
+    uint64_t id = lin_ctl_take(&tk, &tkn, &grew);
+    char *tab = tk ? (char *)memchr(tk, '\t', tkn) : NULL;
+    CHECK(id > 0u && grew && tab && (tkn - (size_t)(tab + 1 - (char *)tk)) == 70000u && memcmp(tab + 1, req, 70000u) == 0);
+    free(tk);
+    CHECK(switchblade_mac_ctl_reply(1, id, (const uint8_t *)resp, 350000u) == 1u);
+    CHECK(pthread_join(th, NULL) == 0 && j.ret == 350000u && memcmp(out, resp, 350000u) == 0);
+    free(req); free(resp);
+    const char *ping = "{\"op\":\"status\"}";
+    char *oresp = lin_ctl_json("{\"ok\":true,\"data\":\"", (size_t)SB_CTL_MAX_RESP + 1u);
+    j = (LinCtlJob){ sock, (const uint8_t *)ping, strlen(ping), out, ocap, 0u };
+    CHECK(pthread_create(&th, NULL, lin_ctl_worker, &j) == 0);
+    id = lin_ctl_take(&tk, &tkn, &grew); CHECK(id > 0u && !grew); free(tk);
+    CHECK(switchblade_mac_ctl_reply(1, id, (const uint8_t *)oresp, (uint64_t)SB_CTL_MAX_RESP + 1u) == 1u);
+    CHECK(pthread_join(th, NULL) == 0 && j.ret == sizeof(SB_CTL_ERR_RESP_TOO_LARGE) - 1u);
+    CHECK(memcmp(out, SB_CTL_ERR_RESP_TOO_LARGE, j.ret) == 0);
+    free(oresp);
+    char *mid = lin_ctl_json("{\"ok\":true,\"data\":\"", 1024u);
+    j = (LinCtlJob){ sock, (const uint8_t *)ping, strlen(ping), eout, sizeof(eout), 0u };
+    CHECK(pthread_create(&th, NULL, lin_ctl_worker, &j) == 0);
+    id = lin_ctl_take(&tk, &tkn, &grew); CHECK(id > 0u); free(tk);
+    CHECK(switchblade_mac_ctl_reply(1, id, (const uint8_t *)mid, 1024u) == 1u);
+    CHECK(pthread_join(th, NULL) == 0 && j.ret == sizeof(SB_CTL_ERR_RESP_TOO_LARGE) - 1u);
+    CHECK(memcmp(eout, SB_CTL_ERR_RESP_TOO_LARGE, j.ret) == 0);
+    free(mid);
+    uint64_t rr = switchblade_mac_ctl_call((const uint8_t *)sock, strlen(sock), (const uint8_t *)oreq, oreq_n, eout, sizeof(eout));
+    CHECK(rr == sizeof(SB_CTL_ERR_REQ_TOO_LARGE) - 1u && memcmp(eout, SB_CTL_ERR_REQ_TOO_LARGE, rr) == 0);
+    free(oreq); free(out);
+    CHECK(switchblade_mac_ctl_stop(1) == 1u);
+    printf("PASS test_ctl_large_and_oversize\n");
+}
 #include "os_linux_test_cases.h"
+#include "os_linux_misc_test_cases.h"
 
 int main(int argc, char **argv) {
     // #143: startup constructor clears ARGV0 before main() while leaving APPIMAGE intact.
@@ -762,6 +839,9 @@ int main(int argc, char **argv) {
     test_wayland_no_data_control_guard(root);
     test_clip_oversize_and_x11_string(root);
     test_tz_offset_refreshes();
+    test_ctl_large_and_oversize(root);
+    test_terminal_foot_x11_vs_wayland(root);
+    test_ctl_no_steal_live_socket(root);
     (void)sb_upd_rm_rf_nofollow(root, 0);
     printf("ALL PASS\n");
     return 0;

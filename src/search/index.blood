@@ -133,19 +133,31 @@ priv fn ascii_masks(lower: str) -> (u64, u64) {
     (m, bi)
 }
 
-/// Apply Unicode simple case folding (CaseFolding.txt C+S, so Greek final `ς` matches `Σ`/`σ`).
+/// Apply Unicode simple case folding (CaseFolding.txt C+S, so Greek final `ς` matches `Σ`/`σ`),
+/// plus Turkish capital dotted `İ` (U+0130) and `i` + combining dot above (U+0307) to `i`.
 priv fn idx_fold_unicode(s: str) -> str {
     let n = s.len()
     let out = std.text.Builder.with_capacity(n)
     let i: u64 = 0
+    let prev_i = false
     while i < n {
         let b = s.byte(i)
         if b < 128 {
-            let _ = out.push_scalar(ascii_lower_byte(b).to_u32())
+            let lo = ascii_lower_byte(b)
+            let _ = out.push_scalar(lo.to_u32())
+            prev_i = lo == 'i'
             i = i + 1
         } else {
             let dec = std.text.decode_char_bounded(s, i, n)
-            let _ = out.push_scalar(std.text.fold_char(dec.c))
+            if dec.c == 0x0130 {
+                let _ = out.push_scalar('i')
+                prev_i = true
+            } else if prev_i && dec.c == 0x0307 {
+                prev_i = false
+            } else {
+                let _ = out.push_scalar(std.text.fold_char(dec.c))
+                prev_i = false
+            }
             i = i + (if dec.len > 0 { dec.len } else { 1 })
         }
     }
@@ -249,6 +261,8 @@ priv fn idx_is_bundle(name_lower: str) -> bool {
         || name_lower.ends_with(".bundle")
         || name_lower.ends_with(".pkg")
         || name_lower.ends_with(".photoslibrary")
+        || name_lower.ends_with(".screenstudio")
+        || name_lower.ends_with(".mindnode")
 }
 
 @budget(max_heap_allocs: 0)

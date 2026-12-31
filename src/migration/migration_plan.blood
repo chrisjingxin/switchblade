@@ -14,6 +14,8 @@ pub struct ImportUndo {
     pub file: str = ""
     pub before: str = ""
     pub after: str = ""
+    /// Cached clip image/preview paths evicted by a clipboard import, kept until undo runs or expires.
+    pub deferred_unlinks: Vec<str> = []
 }
 
 priv fn import_items(raw: str) -> MigrationBatch {

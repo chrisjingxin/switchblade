@@ -472,12 +472,45 @@ priv fn esp_collect_flow_node(first: str, min_indent: u64, close_byte: u8, lines
     (.Some(bytes_into_str(buf)), i)
 }
 
+/// Skip a block value below a mapping key at `parent_indent`, including a YAML 1.2 block
+/// sequence whose `-` entries are aligned flush with the key.
+priv fn esp_skip_block_value(lines: Vec<str>, start: u64, parent_indent: u64) -> u64 {
+    let i = start
+    let in_flush_seq = false
+    let saw_content = false
+    while i < lines.len() {
+        let line = lines[i]
+        if esp_is_blank_or_comment(line) {
+            i += 1
+            continue
+        }
+        if line == "---" || line == "..." { break () }
+        let sp = esp_count_spaces(line)
+        if sp > parent_indent {
+            saw_content = true
+            i += 1
+            continue
+        }
+        if sp == parent_indent && (!saw_content || in_flush_seq) {
+            let rest = line[sp..line.len()]
+            if rest == "-" || rest.starts_with("- ") {
+                saw_content = true
+                in_flush_seq = true
+                i += 1
+                continue
+            }
+        }
+        break ()
+    }
+    i
+}
+
 /// Advance past the value of an ignored mapping field, including multi-line flow collections,
 /// block scalars, and quoted or plain flow scalars. Returns `(ok, next_line)`.
 priv fn esp_skip_field_value(val: str, key_indent: u64, lines: Vec<str>, next_i: u64, trailing_nl: bool) -> (bool, u64) {
     let s = std.text.trim(val)
     if s.len() == 0 || s.byte(0) == '#' {
-        return (true, esp_skip_children(lines, next_i, key_indent))
+        return (true, esp_skip_block_value(lines, next_i, key_indent))
     }
     let first = s.byte(0)
     if first == '[' || first == '{' {
