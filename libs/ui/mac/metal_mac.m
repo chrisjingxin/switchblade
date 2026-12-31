@@ -27,6 +27,7 @@
 #include "../switchblade_icons.h"
 #include "custom_color_icons_mac.h"
 #include "custom_glass_mac.h"
+#include "custom_glyph_mac.h"
 #include <objc/runtime.h>
 #include <os/lock.h>
 #include <pthread.h>
@@ -1626,6 +1627,7 @@ miss:;
     CGContextRestoreGState(ctx);
     memset(raster, 0, bytes);
     for (int y = 0; y < gh; y++) memcpy(raster + (size_t)y * (size_t)gw, scratch + (size_t)y * scratch_stride, (size_t)gw);
+    custom_mix_smoothed_glyph(ctx, font, glyph, pos, m->headless, sc, (CGFloat)(m->txb_raster_h - (uint32_t)gh), raster, gw, gh);
 
     if (dedicated) {
         // Freshly allocated texture has never been sampled by any in-flight command buffer.
@@ -3779,7 +3781,7 @@ static bool encode_frame_passes(
         [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6 instanceCount:f->base_ic_count baseInstance:0];
     }
     if (f->base_g_count > 0 && m->atlas_tex) {
-        [enc setRenderPipelineState:psos.state[PIPE_GLYPH]];
+        [enc setRenderPipelineState:custom_glyph_state(psos.state[PIPE_GLYPH], m->device, m->headless, ui_shaders_msl, sizeof(ui_shaders_msl) - 1)];
         [enc setVertexBuffer:m->slots[ri].glyphs.buffer offset:0 atIndex:0];
         [enc setVertexBytes:&u length:sizeof(u) atIndex:1];
         [enc setFragmentBytes:&u length:sizeof(u) atIndex:1];
@@ -3881,7 +3883,7 @@ static bool encode_frame_passes(
             [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6 instanceCount:f->ov_ic_count baseInstance:f->ov_ic_start];
         }
         if (f->ov_g_count > 0 && m->atlas_tex) {
-            [enc setRenderPipelineState:psos.state[PIPE_GLYPH]];
+            [enc setRenderPipelineState:custom_glyph_state(psos.state[PIPE_GLYPH], m->device, m->headless, ui_shaders_msl, sizeof(ui_shaders_msl) - 1)];
             [enc setVertexBuffer:m->slots[ri].glyphs.buffer offset:0 atIndex:0];
             [enc setVertexBytes:&u length:sizeof(u) atIndex:1];
             [enc setFragmentBytes:&u length:sizeof(u) atIndex:1];

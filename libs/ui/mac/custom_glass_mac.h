@@ -39,8 +39,8 @@ static inline bool custom_glyph_snap_integer(bool headless, float scale) {
     return !headless && scale < 1.5f;
 }
 
-// Live macOS glyph rasterization: keep CoreGraphics font smoothing off on all scales (avoiding
-// double-bolding with Metal's sRGB coverage transfer), while disabling fractional subpixel
+// Live macOS glyph rasterization: base raster with CoreGraphics font smoothing off (1x displays
+// then mix some back in, see custom_glyph_mac.h), while disabling fractional subpixel
 // positioning on non-Retina 1x displays (scale < 1.5) so 1px strokes align cleanly to pixels.
 static inline void custom_configure_glyph_ctx(CGContextRef ctx, bool headless, float scale) {
     bool non_retina_1x = custom_glyph_snap_integer(headless, scale);
