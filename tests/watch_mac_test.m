@@ -259,6 +259,52 @@ static void test_symlink_and_case_root_remap(const char *base) {
     destroy_state(w);
 }
 
+typedef struct {
+    int evict_count;
+    int wipe_count;
+    char paths[4][PATH_MAX];
+} EvictLog;
+
+static void record_evict(void *ctx, const uint8_t *path, uint32_t len) {
+    EvictLog *log = (EvictLog *)ctx;
+    if (log->evict_count < 4 && len < PATH_MAX) {
+        memcpy(log->paths[log->evict_count], path, len);
+        log->paths[log->evict_count][len] = '\0';
+    }
+    log->evict_count++;
+}
+
+static void record_wipe(void *ctx) {
+    ((EvictLog *)ctx)->wipe_count++;
+}
+
+static void test_drain_files_evicts_icons(void) {
+    WatchState *w = make_state();
+    EvictLog log = { 0 };
+    w->ctx = &log;
+    w->evict = record_evict;
+    w->wipe = record_wipe;
+    g_watch = w;
+
+    const char *delta = "U\t/tmp/shot1.png\nD\t/tmp/shot2.png\n";
+    memcpy(w->files_tsv, delta, strlen(delta));
+    w->files_len = strlen(delta);
+    uint8_t buf[256];
+    uint64_t n = switchblade_mac_watch_drain_files(1u, buf, sizeof(buf));
+    assert(n == strlen(delta));
+    assert(log.evict_count == 2 && log.wipe_count == 0);
+    assert(strcmp(log.paths[0], "/tmp/shot1.png") == 0);
+    assert(strcmp(log.paths[1], "/tmp/shot2.png") == 0);
+
+    memcpy(w->files_tsv, "F\t\n", 3);
+    w->files_len = 3;
+    n = switchblade_mac_watch_drain_files(1u, buf, sizeof(buf));
+    assert(n == 3 && log.wipe_count == 1);
+
+    g_watch = NULL;
+    destroy_state(w);
+}
+
 int main(void) {
     char tmpl[] = "/private/tmp/sb_watch_mac_test.XXXXXX";
     char *base = mkdtemp(tmpl);
@@ -266,6 +312,7 @@ int main(void) {
     test_dropped_events(base);
     test_case_only_rename(base);
     test_symlink_and_case_root_remap(base);
+    test_drain_files_evicts_icons();
     [NSFileManager.defaultManager removeItemAtPath:@(base) error:nil];
     printf("watch_mac_test: ok\n");
     return 0;

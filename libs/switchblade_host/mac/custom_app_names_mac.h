@@ -166,6 +166,15 @@ static inline void sb_custom_collect_localized_names(NSMutableArray<NSString *> 
 // Append the file stem, localized aliases and pinyin forms for the display title and every alias.
 static inline void sb_custom_append_search_names(NSMutableArray<NSString *> *alts, NSDictionary *info, NSString *bundlePath, NSString *displayTitle, NSString *stem) {
     NSString *resources = [bundlePath stringByAppendingPathComponent:@"Contents/Resources"];
+    // Upstream's localized-name collector may already have added the localized display title as
+    // an alternate; it is the row title now, so keep it out of the alias list.
+    if (displayTitle.length > 0) {
+        for (NSInteger i = (NSInteger)alts.count - 1; i >= 0; i--) {
+            if ([alts[(NSUInteger)i] caseInsensitiveCompare:displayTitle] == NSOrderedSame) {
+                [alts removeObjectAtIndex:(NSUInteger)i];
+            }
+        }
+    }
     if (displayTitle.length > 0 && [displayTitle caseInsensitiveCompare:stem] != NSOrderedSame) {
         sb_custom_add_alt(alts, stem, displayTitle);
     }

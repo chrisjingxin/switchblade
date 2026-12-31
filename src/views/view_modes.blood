@@ -129,7 +129,7 @@ priv fn render_processes_view(
                 let has_port = p.port > 0
                 view_emit_row_symbol_tile(mut vs, row_icon_rect(ry), RowSymbolTile { symbol: if has_port { "network" } else { "cpu" }, accent: has_port, selected: is_sel }, list_clip, LAYER_BASE)
             }
-            let title = proc_title(p)
+            let title = proc_title_for(p, proc_matched_port(p, query))
             let title_w = view_text_w(title, TYPE_LABEL, 1)
             let title_box_w: f32 = if title_w > 220.0 { 220.0 } else { title_w + 6.0 }
             view_ink_text(mut vs, ui.Rect { x: ROW_TEXT_X, y: ry + 7.5, w: title_box_w, h: 21.0 }, list_clip, title, TYPE_LABEL, 1, 0, if is_sel { Ink.Title } else { Ink.Text }, if is_sel { State.Selected } else { State.Rest })

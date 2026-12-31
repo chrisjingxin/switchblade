@@ -108,6 +108,9 @@ uint64_t os_lin_running_apps_from(const char *proc_root, const Gui2LinuxAppDir *
                                   uid_t uid, pid_t self_pid, uint8_t *buf, uint64_t cap);
 size_t   os_lin_parse_proc_net_tcp(const char *path, OsLinListenSock *out, size_t count, size_t cap);
 void     os_lin_sort_listen_socks(OsLinListenSock *socks, size_t count);
+size_t   os_lin_find_pid_listen_ports(const char *proc_root, uint64_t pid, const char *comm,
+                                      const OsLinListenSock *socks, size_t nsocks,
+                                      uint16_t *out, size_t out_cap);
 uint16_t os_lin_find_pid_listen_port(const char *proc_root, uint64_t pid, const char *comm,
                                      const OsLinListenSock *socks, size_t nsocks);
 

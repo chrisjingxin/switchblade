@@ -215,9 +215,9 @@ pub fn app_boot(host: HostHandle, args: Vec<str>, options: CliOptions, reuse_hos
         loaded
     }
     let weather = WeatherState.new()
-    let (locale, locale_currency) = if offscreen {
+    let (locale, locale_currency, locale_tag, tz_name) = if offscreen {
         weather.units = options.proof_weather_units
-        (LocaleFormat {}, DEFAULT_CURRENCY)
+        (LocaleFormat {}, DEFAULT_CURRENCY, "en-US", "")
     } else {
         let locale_raw = host_weather_locale()
         load_weather_prefs(home, mut weather, locale_raw)
@@ -231,7 +231,8 @@ pub fn app_boot(host: HostHandle, args: Vec<str>, options: CliOptions, reuse_hos
             lc_monetary: std.os.env("LC_MONETARY") ?? "",
             lang: std.os.env("LANG") ?? "",
         }
-        locale_resolve(locale_raw, loc_env)
+        let (fmt, ccy) = locale_resolve(locale_raw, loc_env)
+        (fmt, ccy, locale_resolve_tag(locale_raw, loc_env), locale_resolve_tz(locale_raw, std.os.env("TZ") ?? ""))
     }
     if !offscreen { locale_apply_default_currency(mut overrides, locale_currency) }
     let chat = if options.demo && options.initial_mode is ViewMode.Chat {
@@ -305,7 +306,9 @@ pub fn app_boot(host: HostHandle, args: Vec<str>, options: CliOptions, reuse_hos
             custom_roots,
             win_env,
             tz_offset_s: host_tz_offset_s(),
+            tz_name,
             locale,
+            locale_tag,
             locale_currency,
             headless_daemon: options.headless_daemon,
             allow_private: options.allow_private,

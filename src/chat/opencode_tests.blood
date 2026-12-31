@@ -127,7 +127,7 @@ priv fn oct_text_ended(events: Vec<OcEvent>) -> Vec<(str, u32, str)> {
 priv fn oct_tools(events: Vec<OcEvent>) -> Vec<(ToolState, str, str)> {
     let out: Vec<(ToolState, str, str)> = []
     for i in 0..events.len() {
-        if events[i] is OcEvent.Tool { state, call_id, name } {
+        if events[i] is OcEvent.Tool { state, call_id, name, .. } {
             out.push((state, call_id.clone(), name.clone()))
         }
     }

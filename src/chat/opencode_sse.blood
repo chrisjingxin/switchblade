@@ -28,7 +28,7 @@ pub enum OcEvent {
     TextDelta { msg_id: str, ordinal: u32, text: str },
     TextEnded { msg_id: str, ordinal: u32, text: str },
     Reasoning,
-    Tool { state: ToolState, call_id: str, name: str },
+    Tool { state: ToolState, call_id: str, name: str, msg_id: str = "" },
     ModelSelected { sid: str, model: str },
     Retry { attempt: u64, message: str },
     Idle,
@@ -325,7 +325,15 @@ priv fn oc_decode_sse_json(mut dec: OcSseDecoder, payload: str) -> Vec<OcEvent> 
                 },
             })
         } else if ev_type == "permission.replied" && (!is_ephemeral_quick || is_active) {
-            out.push(OcEvent.LiveStatus { live: OcLiveStatus { id: clean_sid.clone(), status: OcStatus.Busy } })
+            let raw_pid = json_str(data, "requestID")
+            let valid_pid = if oc_strict_perm_id_is_valid(raw_pid) { raw_pid } else { "" }
+            out.push(OcEvent.LiveStatus {
+                live: OcLiveStatus {
+                    id: clean_sid.clone(),
+                    status: OcStatus.Busy,
+                    perm_id: oc_tsv_sanitize(valid_pid, 127),
+                },
+            })
         } else if !is_ephemeral_quick && ev_type == "session.idle" {
             out.push(OcEvent.LiveStatus { live: OcLiveStatus { id: clean_sid.clone(), status: OcStatus.Idle } })
         } else if !is_ephemeral_quick && ev_type == "session.status" {
@@ -380,6 +388,9 @@ priv fn oc_decode_sse_json(mut dec: OcSseDecoder, payload: str) -> Vec<OcEvent> 
             out.push(OcEvent.Reasoning)
         }
         "session.tool.input.started" => {
+            let msg_id = json_str(data, "assistantMessageID")
+            if ocs_msg_is_stale(mut dec, msg_id, dec.streaming) { return out }
+            if dec.streaming && msg_id.len() > 0 { dec.await_fresh_turn = false }
             let cid = json_str(data, "id")
             let name = match json_get(data, "name") {
                 .Some(v) => json_as_str(v) ?? cid.clone()
@@ -387,9 +398,12 @@ priv fn oc_decode_sse_json(mut dec: OcSseDecoder, payload: str) -> Vec<OcEvent> 
             }
             ocs_tool_remember(mut dec, cid, name, true)
             let emit_name = if name.len() > 0 { name } else { "tool" }
-            out.push(OcEvent.Tool { state: ToolState.Running, call_id: cid, name: emit_name })
+            out.push(OcEvent.Tool { state: ToolState.Running, call_id: cid, name: emit_name, msg_id })
         }
         "session.tool.called" | "session.tool.success" | "session.tool.failed" => {
+            let msg_id = json_str(data, "assistantMessageID")
+            if ocs_msg_is_stale(mut dec, msg_id, dec.streaming) { return out }
+            if dec.streaming && msg_id.len() > 0 { dec.await_fresh_turn = false }
             let is_start = ev_type == "session.tool.called"
             let cid = json_str(data, "id")
             let explicit = match json_get(data, "name") {
@@ -405,10 +419,10 @@ priv fn oc_decode_sse_json(mut dec: OcSseDecoder, payload: str) -> Vec<OcEvent> 
                 (clipped, false)
             }
             if is_start {
-                if !already { out.push(OcEvent.Tool { state: ToolState.Running, call_id: cid, name }) }
+                if !already { out.push(OcEvent.Tool { state: ToolState.Running, call_id: cid, name, msg_id }) }
             } else {
                 let state = if ev_type == "session.tool.failed" { ToolState.Failed } else { ToolState.Done }
-                out.push(OcEvent.Tool { state, call_id: cid, name })
+                out.push(OcEvent.Tool { state, call_id: cid, name, msg_id })
             }
         }
         "session.execution.interrupted" => {
@@ -453,9 +467,7 @@ priv fn oc_decode_sse_json(mut dec: OcSseDecoder, payload: str) -> Vec<OcEvent> 
         }
         "permission.asked" => {
             let clean_act = oc_tsv_sanitize(json_str(data, "action"), 95)
-            let raw_lbl = if clean_act.len() > 0 { "Needs approval · $clean_act" } else { "Needs approval" }
-            let lbl = raw_lbl[0..utf8_floor(raw_lbl, 127)].clone()
-            out.push(OcEvent.Tool { state: ToolState.NeedsApproval, call_id: "", name: lbl })
+            out.push(OcEvent.Tool { state: ToolState.NeedsApproval, call_id: "", name: oc_perm_pill_label(clean_act) })
         }
         "permission.replied" => {
             let reply = json_str(data, "reply")
@@ -476,6 +488,7 @@ pub struct OcListRow {
     pub status: u8 = 0
     pub perm_id: str = ""
     pub perm_action: str = ""
+    pub model: str = ""
 }
 
 /// Parse a JSON root array or `{ "data": [...] }` envelope into its element list.
@@ -582,9 +595,13 @@ priv fn oc_parse_session_list(
         }
         let clean_sid = oc_tsv_sanitize(sid, 127)
         if clean_sid.len() == 0 { continue }
+        let model = match json_get(it, "model") {
+            .Some(mv) => oc_parse_model_ref(mv)
+            .None => ""
+        }
         rows.push(OcListRow {
             sid: clean_sid, title: oc_tsv_sanitize(title, 191), dir_base: oc_tsv_sanitize(dir_base, 95),
-            updated_ms, status,
+            updated_ms, status, model,
         })
     }
     if graduated.len() > OC_GRADUATED_SLOTS {
@@ -616,6 +633,7 @@ priv fn oc_list_rows_to_sessions(mut rows: Vec<OcListRow>) -> Vec<OpenCodeSessio
             status: st,
             perm_id: pid,
             perm_action: r.perm_action.clone(),
+            model: r.model.clone(),
         })
     }
     out

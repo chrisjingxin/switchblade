@@ -24,7 +24,7 @@ priv fn act_when(on: bool, kind: RowActionKind) -> Option<RowActionKind> {
 /// and `⌘⇧H` apply in Root), used identically whether the `⌘K` actions menu is open or closed.
 @budget(max_heap_allocs: 0)
 priv fn root_chord_action(key: u32, mods: KeyMods, mode: ViewMode, row_kind: Option<DisplayRowKind>) -> Option<RowActionKind> {
-    if row_kind is .Some(DisplayRowKind.CalendarCreate) { return .None }
+    if row_kind is .Some(DisplayRowKind.CalendarCreate | DisplayRowKind.PluginInline) { return .None }
     if mods.only_cmd() && key == 'y' { return .Some(RowActionKind.QuickLook) }
     if !(mode is ViewMode.Root) { return .None }
     if mods.only_cmd() && key == 't' { .Some(RowActionKind.OpenInTerminal) }
@@ -74,7 +74,16 @@ priv fn app_copy_shortcut_action(st: LauncherState, shift: bool) -> Option<RowAc
                     DisplayRowKind.Calc | DisplayRowKind.Convert | DisplayRowKind.Color
                         | DisplayRowKind.DateTime | DisplayRowKind.Dictionary | DisplayRowKind.Timer
                         | DisplayRowKind.BrowserTab | DisplayRowKind.Clipboard | DisplayRowKind.Transform
-                        | DisplayRowKind.CalendarCreate | DisplayRowKind.PluginInline => .Some(RowActionKind.CopyResult)
+                        | DisplayRowKind.CalendarCreate => .Some(RowActionKind.CopyResult)
+                    DisplayRowKind.PluginInline => {
+                        let row = st.rows[st.selected]
+                        let mods = KeyMods { cmd: true, shift }
+                        if plugin_inline_shortcut_action(st.live.plugin_root, row.plugin_uri, row.plugin_item_id, 'c', mods) is .Some {
+                            .None
+                        } else {
+                            .Some(RowActionKind.CopyResult)
+                        }
+                    }
                     DisplayRowKind.Command => act_when(shift, RowActionKind.CopyResult)
                     DisplayRowKind.Snippet => .Some(RowActionKind.CopySnippet)
                     DisplayRowKind.Extension => act_when(shift, RowActionKind.CopyName)
@@ -189,7 +198,7 @@ priv fn app_handle_actions_key(mut st: LauncherState, mut vs: LauncherViewState,
         if actions_find_shortcut(st.overlay.actions, shortcut) is .Some(act) {
             actions_close_dispatch(mut st, mut vs, host, act.kind, act.payload_idx, now_ns)
         }
-    } else if st.mode is ViewMode.Plugin && !(win && mods.ctrl) && !is_repeat && key != KEY_BACKSPACE && plugin_format_chord(key, mods).len() > 0 && actions_find_shortcut(st.overlay.actions, plugin_format_chord(key, mods)) is .Some(act) {
+    } else if (st.mode is ViewMode.Plugin || sel_kind is .Some(DisplayRowKind.PluginInline)) && !(win && mods.ctrl) && !is_repeat && key != KEY_BACKSPACE && plugin_format_chord(key, mods).len() > 0 && actions_find_shortcut(st.overlay.actions, plugin_format_chord(key, mods)) is .Some(act) {
         actions_close_dispatch(mut st, mut vs, host, act.kind, act.payload_idx, now_ns)
     } else if key == KEY_BACKSPACE && st.overlay.actions.query.len() > 0 {
         let nq = if st.overlay.actions.query_sel_all || (mods.cmd && !win) { "" }

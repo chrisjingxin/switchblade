@@ -452,6 +452,7 @@ priv fn app_hide(mut st: LauncherState, host: HostHandle) needs { AppServices, s
     st.overlay.confirm_action = Option<SystemAction>.None
     st.overlay.confirm_kill = Option<PendingPortKill>.None
     st.overlay.confirm_script = Option<str>.None
+    st.overlay.confirm_plugin = Option<PendingInlinePluginConfirm>.None
     st.overlay.confirm_until_ns = 0
     if st.screenshots.active { app_leave_screenshots(mut st, host) }
     st.scope = SearchScope.Root
@@ -766,9 +767,8 @@ priv fn app_run_system_action(mut st: LauncherState, mut vs: LauncherViewState, 
         SystemAction.UnhideItems => {
             let cnt = OverrideStore.unhide_all(mut st.overrides)
             if cnt > 0 { st.rt.idx_stale = true }
-            save_override_store(st.home, st.overrides)
             app_refresh_results(mut st, mut vs, host)
-            app_set_toast(mut st, if cnt > 0 { "Restored $cnt hidden items" } else { "No hidden items" }, now_ns)
+            if cnt > 0 { app_save_overrides_toast(mut st, "Restored $cnt hidden items", now_ns) } else { app_set_toast(mut st, "No hidden items", now_ns) }
         }
         SystemAction.EjectAllDisks | SystemAction.ToggleMicMute | SystemAction.KeepAwake | SystemAction.ToggleHiddenFiles | SystemAction.HideOtherApps | SystemAction.UnhideAllApps | SystemAction.RestartFrontmostApp | SystemAction.DismissNotifications => app_run_desktop_system_cmd(mut st, mut vs, host, act, now_ns)
         SystemAction.WindowLeftHalf | SystemAction.WindowRightHalf | SystemAction.WindowTopHalf | SystemAction.WindowBottomHalf | SystemAction.WindowFirstThird | SystemAction.WindowCenterThird | SystemAction.WindowLastThird | SystemAction.WindowFirstTwoThirds | SystemAction.WindowLastTwoThirds | SystemAction.WindowTopLeftQuarter | SystemAction.WindowTopRightQuarter | SystemAction.WindowBottomLeftQuarter | SystemAction.WindowBottomRightQuarter | SystemAction.WindowMaximize | SystemAction.WindowAlmostMaximize | SystemAction.WindowMaximizeWidth | SystemAction.WindowMaximizeHeight | SystemAction.WindowCenter | SystemAction.WindowReasonableSize | SystemAction.WindowRestore | SystemAction.WindowNextDisplay | SystemAction.WindowPreviousDisplay | SystemAction.WindowMakeLarger | SystemAction.WindowMakeSmaller | SystemAction.WindowMoveUp | SystemAction.WindowMoveDown | SystemAction.WindowMoveLeft | SystemAction.WindowMoveRight | SystemAction.WindowCenterHalf | SystemAction.WindowFirstThreeFourths | SystemAction.WindowCenterThreeFourths | SystemAction.WindowLastThreeFourths | SystemAction.WindowTopCenterSixth | SystemAction.WindowMoveToLeftEdge | SystemAction.WindowMoveToRightEdge | SystemAction.WindowMoveToTopEdge | SystemAction.WindowMoveToBottomEdge | SystemAction.WindowToggleFullscreen => app_run_window_system_action(mut st, mut vs, host, act, now_ns)

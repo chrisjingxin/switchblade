@@ -384,7 +384,7 @@ priv fn view_key_label(linux: bool, k: str) -> str {
             _ => windows_key_label(tok)
         }
     }
-    if tok == "⌘" { "Ctrl" } else if tok == "⌥" { "Alt" } else if tok == "⇧" { "Shift" } else if tok == "⎋" { "Esc" } else { tok }
+    linux_key_label(tok)
 }
 
 /// Standard Windows modifier sort rank (`Win`, `Ctrl`, `Alt`, `Shift`); non-modifiers return 99.

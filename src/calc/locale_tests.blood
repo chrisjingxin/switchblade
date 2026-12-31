@@ -329,3 +329,79 @@ test "math answers display with locale grouping while copy_text stays plain dot-
     let sci_dec = lt_calc_row("-2.5 * 10^20", de)
     assert sci_dec.title == "-2.5e20" && sci_dec.copy_text == "-2.5e20"
 }
+
+test "amounts displayed in each regional number format convert back cleanly (#1211)" {
+    let cases: [(str, str, str); 8] = [
+        ("en_US.UTF-8", "100 usd to idr", "100"),
+        ("id_ID.UTF-8", "100 usd to idr", "100"),
+        ("id_ID.UTF-8", "1 usd to idr", "1"),
+        ("fr_FR.UTF-8", "2000 usd to eur", "2000"),
+        ("fr_FR.UTF-8", "100 usd to idr", "100"),
+        ("de_CH.UTF-8", "2000 usd to chf", "2000"),
+        ("de_CH.UTF-8", "100 usd to idr", "100"),
+        ("de_DE.UTF-8", "2000 usd to eur", "2000"),
+    ]
+    for (tag, query, want) in cases {
+        let (fmt, currency) = lt_fmt(tag)
+        let shown = lt_conv(query, currency, fmt)
+        let back = lt_conv("${shown.title} to usd", currency, fmt)
+        assert back.copy_text == want
+    }
+
+    // Power-of-10 unit conversions and decimal-comma 3-digit fractions honor the active style.
+    let (de, _) = lt_fmt("de_DE.UTF-8")
+    let (fr, _) = lt_fmt("fr_FR.UTF-8")
+    let (ch, _) = lt_fmt("de_CH.UTF-8")
+    let (us, _) = lt_fmt("en_US.UTF-8")
+    assert lt_conv("1.000 m to km", "EUR", de).copy_text == "1"
+    assert lt_conv("1 000 m to km", "EUR", fr).copy_text == "1"
+    assert lt_conv("1'000 m to km", "CHF", ch).copy_text == "1"
+    assert lt_conv("1,250 km to m", "EUR", de).copy_text == "1250"
+    assert lt_conv("1,250 km to m", "USD", us).copy_text == "1250000"
+    assert lt_conv("1.5 km to m", "EUR", de).copy_text == "1500"
+    assert lt_conv("0.125 km to m", "EUR", de).copy_text == "125"
+    assert lt_conv("1,234.56 eur to usd", "EUR", de).copy_text == lt_conv("1234.56 eur to usd", "USD", us).copy_text
+    assert eval_convert_in("1.000.23 m to km", RateTable.demo(), "EUR", de) is .None
+    assert eval_convert_in("1 000 23 eur to usd", RateTable.demo(), "EUR", fr) is .None
+    assert eval_convert_in("1'000'23 chf to usd", RateTable.demo(), "CHF", ch) is .None
+    assert eval_convert_in("5'10\"", RateTable.demo(), "CHF", ch) is .Some(ConvertAnswer { copy_text: "177.8 cm", .. })
+    assert eval_convert_crypto_status_in("€1 851,85 to btc", RateTable.offline(), true, "EUR", fr) is .Some
+}
+
+test "Bulgaria defaults to EUR while explicit BGN live rates still convert (#1214)" {
+    let rates = RatesState {}
+    let _ = rates_apply_wire_record(mut rates, "FIAT\t2026-12-30\tEUR=0.938888\tBGN=1.836297\n", 1_000_000)
+    for tag in ["hr-HR", "sk-SK", "bg-BG"] {
+        let (fmt, currency) = lt_fmt(tag)
+        assert rates_is_fiat_code(currency) && currency == "EUR"
+        let usd = eval_convert_in("100 usd", rates.table, currency, fmt)
+        assert usd is .Some(ConvertAnswer { title: "€93,89", .. })
+        let eur = eval_convert_in("100 eur", rates.table, currency, fmt)
+        assert eur is .Some(ConvertAnswer { title: "$106,51", .. })
+    }
+    let (bg, bg_c) = lt_fmt("bg-BG")
+    assert eval_convert_in("100 usd to bgn", rates.table, bg_c, bg) is .Some(ConvertAnswer { title: "183,63 BGN", .. })
+}
+
+test "decimal-comma regions with known currencies match their regional grouping (#1215)" {
+    let space_comma: [str; 12] = [
+        "ru_UA", "ru_KZ", "uz_UZ", "ka_GE", "hy_AM",
+        "fr_TN", "fr_DZ", "fr_CI", "fr_SN", "fr_CM", "pt_AO", "pt_MZ",
+    ]
+    for tag in space_comma {
+        let (fmt, _) = lt_fmt("$tag.UTF-8")
+        assert calc_display_in("1234567.5", fmt) == "1 234 567,5"
+    }
+    let dot_comma: [str; 8] = [
+        "az_AZ", "ro_MD", "ar_MA", "fr_MA", "ar_TN", "ar_DZ", "es_CR", "lo_LA",
+    ]
+    for tag in dot_comma {
+        let (fmt, _) = lt_fmt("$tag.UTF-8")
+        assert calc_display_in("1234567.5", fmt) == "1.234.567,5"
+    }
+    // Decimal-point regions keep CommaDot.
+    for tag in ["en_US", "es_MX", "es_PE", "es_DO", "es_GT", "mn_MN", "km_KH", "en_MT"] {
+        let (fmt, _) = lt_fmt("$tag.UTF-8")
+        assert calc_display_in("1234567.5", fmt) == "1,234,567.5"
+    }
+}

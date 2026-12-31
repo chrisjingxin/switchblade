@@ -348,3 +348,43 @@ test "plugin lifecycle hooks isolate traps and fuel exhaustion without blocking 
         }
     }
 }
+
+test "widget-only and hook-only plugins load on every platform while AppleScript-only stays macOS-only" {
+    provide { std.sys.Host, AppTest } {
+        provide { switchblade_host.DesktopHost, Extensions.Live } {
+            let tmp = "${std.sys.temp_dir()}/sb-ewo-${std.sys.Process.pid()}"
+            defer { let _ = (try std.sys.Fs.remove_tree(tmp)).ok() }
+            let home = resolve_store_home("", tmp)
+            let root = host_extensions_dir(home)
+            let head = "schema = 2\nabi = 1\nversion = \"0.1.0\"\nwasm = \"plugin.wasm\"\n"
+            for (slug, tail) in [
+                ("with-command", "[[commands]]\nname = \"c\"\ntitle = \"C\"\n"),
+                ("widget-only", "[[widgets]]\nname = \"w\"\ntitle = \"W\"\n"),
+                ("hook-only", "[hooks]\non_show = true\n"),
+            ] {
+                std.sys.Fs.make_dir_all("$root/$slug")?
+                std.sys.Fs.write("$root/$slug/switchblade.toml", std.bytes.of_str("${head}slug = \"$slug\"\ntitle = \"$slug\"\n$tail"))?
+                std.sys.Fs.write("$root/$slug/plugin.wasm", std.bytes.of_str("x"))?
+            }
+            std.sys.Fs.make_dir_all("$root/osa-only")?
+            std.sys.Fs.write("$root/osa-only/switchblade.toml", std.bytes.of_str("schema = 1\nslug = \"osa-only\"\ntitle = \"OSA\"\n[[commands]]\nname = \"run\"\ntitle = \"Run\"\napplescript = \"return 1\"\n"))?
+
+            for p in [Platform.MacOS, Platform.Linux, Platform.Windows] {
+                let reg = ExtRegistry.load_for(home, CatalogIndex.new(), p)
+                let seen_cmd = false
+                let seen_widget = false
+                let seen_hook = false
+                let seen_osa = false
+                for k in reg.packs {
+                    if !(k.source is ExtSourceKind.UserExt) { continue }
+                    if k.slug == "with-command" { seen_cmd = true }
+                    if k.slug == "widget-only" { seen_widget = true }
+                    if k.slug == "hook-only" { seen_hook = true }
+                    if k.slug == "osa-only" { seen_osa = true }
+                }
+                assert seen_cmd && seen_widget && seen_hook
+                assert seen_osa == p.is_macos()
+            }
+        }
+    }
+}

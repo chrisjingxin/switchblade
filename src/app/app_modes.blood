@@ -267,7 +267,7 @@ priv fn app_exec_pid_port_action(mut st: LauncherState, mut vs: LauncherViewStat
 
 priv fn build_process_view_actions(st: LauncherState) -> Vec<RowAction> {
     let out: Vec<RowAction> = if st.selected < st.live.proc_indices.len() {
-        build_process_port_actions(st.live.procs[st.live.proc_indices[st.selected]].port)
+        build_process_port_actions(proc_matched_port(st.live.procs[st.live.proc_indices[st.selected]], st.query))
     } else { [] }
     act_push_refresh(mut out, RowActionKind.ProcessRefresh, "Refresh Processes")
     if st.query.len() == 0 && st.live.proc_indices.len() > 1 {
@@ -294,7 +294,7 @@ priv fn app_exec_proc_action(mut st: LauncherState, mut vs: LauncherViewState, h
         app_refresh_processes(mut st, mut vs, host, now_ns)
     } else if st.selected < st.live.proc_indices.len() {
         let proc = st.live.procs[st.live.proc_indices[st.selected]]
-        app_exec_pid_port_action(mut st, mut vs, host, proc.pid, proc.port, action, now_ns)
+        app_exec_pid_port_action(mut st, mut vs, host, proc.pid, proc_matched_port(proc, st.query), action, now_ns)
     }
 }
 

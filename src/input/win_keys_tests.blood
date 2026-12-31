@@ -132,7 +132,9 @@ test "Windows formats shortcut modifier order as Win+Ctrl+Alt+Shift and strips .
     assert shortcut_text(Platform.Windows, "✦⇧K") == "Win+Ctrl+Alt+Shift+K"
     assert shortcut_text(Platform.Windows, "Ctrl+⇧C") == "Ctrl+Shift+C"
     assert shortcut_text(Platform.MacOS, "⌥⌘K") == "⌥⌘K"
-    assert shortcut_text(Platform.Linux, "⌥⌘K") == "⌥⌘K"
+    assert shortcut_text(Platform.Linux, "⌥⌘K") == "Ctrl+Alt+K"
+    assert shortcut_text(Platform.Linux, "⌃⌥Space") == "Super+Alt+Space"
+    assert shortcut_text(Platform.Linux, "✦⇧K") == "Super+Ctrl+Alt+Shift+K"
 
     let cmds: Vec<SystemCmd> = []
     assert hotkey_item_title(cmds, "app:C:\\Program Files\\Google\\Chrome\\chrome.exe") == "chrome"

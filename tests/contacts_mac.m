@@ -29,7 +29,7 @@ static void finish_inflight_thumb(SwitchbladeThumbCache *tc, uint64_t key) {
     bool queued = mark_inflight_locked(tc, key, 0);
     pthread_mutex_unlock(&tc->mu);
     assert(queued);
-    commit_ready_thumb(tc, key, 0, 1, 1, calloc(1, 4));
+    commit_ready_thumb(tc, key, 0, 0, 1, 1, calloc(1, 4));
 }
 
 static void cards(void) {
@@ -65,6 +65,33 @@ static void cards(void) {
     assert([block componentsSeparatedByString:@"@"].count == 2);
     c.givenName = @"";
     assert([g2_contact_block(c, 1) hasSuffix:@"E\t\tada+news@example.org\n"]);
+    // #1281: long readable addresses containing a year or date stay listed, with or without a name.
+    for (NSString *email in @[
+        @"christopherrobinson1985@example.org",
+        @"christopher.robinson.1985@example.org",
+        @"christopher_robinson1985@example.org",
+        @"maria-fernanda-lopez-2019@example.org",
+        @"john_smith_photography_1984@example.org",
+        @"reservations-2024-toronto@example.org",
+        @"christopheralexander1985@example.org",
+        @"b2b-support-2024-london-uk@example.org",
+    ]) {
+        c.emailAddresses = @[[CNLabeledValue labeledValueWithLabel:nil value:email]];
+        c.givenName = @"Sam";
+        assert([g2_contact_block(c, 1) containsString:email]);
+        c.givenName = @"";
+        assert([g2_contact_block(c, 1) containsString:email]);
+    }
+    // Opaque interleaved machine-generated tokens stay hidden.
+    for (NSString *opaque in @[
+        @"a2k9m1j7p6l8e5k9b4rn5tqg@example.org",
+        @"01ARZ3NDEKTSV4RRFFQ69G5FAV@example.org",
+        @"xK9_m2P-q7R4s1T8v3W6y0Z2@example.org",
+    ]) {
+        c.givenName = @"";
+        c.emailAddresses = @[[CNLabeledValue labeledValueWithLabel:nil value:opaque]];
+        assert(!g2_contact_block(c, 1));
+    }
     c.emailAddresses = @[];
     c.givenName = @"  Zoë ";
     c.imageData = demo_contact_image();

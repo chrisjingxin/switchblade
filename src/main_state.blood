@@ -13,7 +13,9 @@ pub struct HostRuntimeState {
     pub custom_roots: Vec<str> = []
     pub win_env: WinEnv = WinEnv {}
     pub tz_offset_s: i64 = 0
+    pub tz_name: str = ""
     pub locale: LocaleFormat = LocaleFormat {}
+    pub locale_tag: str = "en-US"
     pub locale_currency: str = DEFAULT_CURRENCY
     pub headless_daemon: bool = false
     pub allow_private: bool = false
@@ -121,6 +123,8 @@ pub struct OverlayState {
     pub confirm_kill: Option<PendingPortKill> = Option<PendingPortKill>.None
     /// Path of a `needsConfirmation` script command waiting for its second press, sharing `confirm_until_ns`.
     pub confirm_script: Option<str> = Option<str>.None
+    /// An inline plugin action waiting for its second press, sharing `confirm_until_ns`.
+    pub confirm_plugin: Option<PendingInlinePluginConfirm> = Option<PendingInlinePluginConfirm>.None
     pub confirm_until_ns: u64 = 0
 }
 

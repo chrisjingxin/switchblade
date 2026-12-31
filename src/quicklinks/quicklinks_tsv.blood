@@ -169,21 +169,36 @@ priv fn quicklink_has_uri_scheme(s: str) -> bool {
     !quicklink_is_bare_host_port(s)
 }
 
+/// True when `s` contains `://` before any `/`, `?`, or `#` (unlike `web.archive.org/web/https://...`).
+@budget(max_heap_allocs: 0)
+priv fn quicklink_has_scheme_sep(s: str) -> bool {
+    for i: u64 in 0..s.len() {
+        let b = s.byte(i)
+        if b == '/' || b == '?' || b == '#' { return false }
+        if b == ':' && i + 2 < s.len() && s.byte(i + 1) == '/' && s.byte(i + 2) == '/' {
+            return true
+        }
+    }
+    false
+}
+
 /// Normalize a user-entered quicklink target: auto-prefixes `https://` for bare `host.tld/...`
 /// and `host:port` inputs while leaving paths, path-like prefixes, and explicit URI schemes untouched.
 priv fn quicklinks_normalize_url(raw: str) -> str {
     let trimmed = quicklink_tsv_clean(raw)
-    if trimmed.len() == 0 || quicklink_is_path(trimmed) || std.text.contains(trimmed, "://") || quicklink_has_uri_scheme(trimmed) {
-        trimmed
+    if trimmed.len() == 0 || quicklink_is_path(trimmed) { return trimmed }
+    let probe = quicklink_probe_template(trimmed)
+    if quicklink_has_scheme_sep(probe) || quicklink_has_uri_scheme(probe) {
+        return trimmed
+    }
+    let b0 = probe.byte(0)
+    let path_like = b0 == '/' || b0 == '\\' || b0 == '~' || b0 == '.'
+    let auth_end = std.text.skip_bytes(probe, 0, |b: u8| -> bool { b != '/' && b != '?' && b != '#' })
+    let has_host = std.text.contains(probe[0..auth_end], ".") || quicklink_is_bare_host_port(probe)
+    if !path_like && has_host && !std.text.contains(probe, " ") {
+        "https://$trimmed"
     } else {
-        let b0 = trimmed.byte(0)
-        let path_like = b0 == '/' || b0 == '\\' || b0 == '~' || b0 == '.'
-        let has_host = std.text.contains(trimmed, ".") || quicklink_is_bare_host_port(trimmed)
-        if !path_like && has_host && !std.text.contains(trimmed, " ") {
-            "https://$trimmed"
-        } else {
-            trimmed
-        }
+        trimmed
     }
 }
 

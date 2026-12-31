@@ -243,6 +243,7 @@ priv fn win_linux_parse(raw: str) -> WinLinuxSnapshot {
     let first_end = win_lin_line_end(raw, 0)
     if strip_cr(raw[0..first_end].clone()) != "WINFRAME_LINUX_V1" { return snap }
     let workarea = ui.Rect.zero()
+    let has_scr_vis = false
     let active: u64 = 0
     let x11_windows: Vec<WinLinuxWindow> = []
     let pos = first_end + 1
@@ -261,7 +262,16 @@ priv fn win_linux_parse(raw: str) -> WinLinuxSnapshot {
             workarea = ui.Rect.new(win_lin_f32(f[1]), win_lin_f32(f[2]), win_lin_f32(f[3]), win_lin_f32(f[4]))
         } else if tag == "SCR" && f.len() >= 5 {
             let fr = ui.Rect.new(win_lin_f32(f[1]), win_lin_f32(f[2]), win_lin_f32(f[3]), win_lin_f32(f[4]))
-            if fr.w > 0.0 && fr.h > 0.0 { snap.displays.push(WinDisplay { frame: fr, visible: fr }) }
+            if fr.w > 0.0 && fr.h > 0.0 {
+                let vis = if f.len() >= 9 {
+                    has_scr_vis = true
+                    let vr = ui.Rect.new(win_lin_f32(f[5]), win_lin_f32(f[6]), win_lin_f32(f[7]), win_lin_f32(f[8]))
+                    win_rect_intersect_or(fr, vr)
+                } else {
+                    fr
+                }
+                snap.displays.push(WinDisplay { frame: fr, visible: vis })
+            }
         } else if tag == "ACTIVE" && f.len() >= 2 {
             active = parse_u64(std.text.trim(f[1])) ?? 0
         } else if tag == "WIN" && f.len() >= 9 {
@@ -290,7 +300,7 @@ priv fn win_linux_parse(raw: str) -> WinLinuxSnapshot {
             }
         }
     }
-    if workarea.w > 0.0 && workarea.h > 0.0 {
+    if !has_scr_vis && workarea.w > 0.0 && workarea.h > 0.0 {
         for d in mut snap.displays {
             d.visible = win_rect_intersect_or(d.frame, workarea)
         }

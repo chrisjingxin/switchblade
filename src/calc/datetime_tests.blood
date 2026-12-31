@@ -579,3 +579,32 @@ test "tab after leading in or is matches space-separated datetime queries" {
     assert l_t1.title == l_sp.title && l_t1.copy_text == l_sp.copy_text
     assert l_t2.title == l_sp.title && l_t2.copy_text == l_sp.copy_text
 }
+test "yearless ranges and relative shifts across New Year resolve forward (#1213)" {
+    let dec21: i64 = days_from_civil(2026, 12, 21) * DT_DAY_S + 20 * 3600
+    let cases: [(str, str); 10] = [
+        ("days between christmas and new year", "7 days"),
+        ("days between dec 20 and jan 5", "16 days"),
+        ("days between 2026-12-20 and 2027-01-05", "16 days"),
+        ("days between 2027-01-05 and 2026-12-20", "16 days"),
+        ("days between jan 10 and mar 10", "59 days"),
+        ("days between christmas and today", "4 days"),
+        ("2 weeks before new year", "2026-12-18"),
+        ("2 weeks before jan 15", "2027-01-01"),
+        ("days until new year", "11"),
+        ("days until jan 15", "25"),
+    ]
+    for (q, want) in cases {
+        let got = eval_datetime_in(q, dec21, -8 * 3600, .None, LocaleFormat {})
+        assert got is .Some(_)
+        if got is .Some(a) { assert a.copy_text == want }
+    }
+    if eval_datetime_in("days between christmas and new year", dec21, -8 * 3600, .None, LocaleFormat {}) is .Some(a) {
+        assert a.subtitle == "2026-12-25 → 2027-01-01"
+    }
+    // Also holds between Christmas and New Year's Day (2026-12-30).
+    let dec30: i64 = days_from_civil(2026, 12, 30) * DT_DAY_S + 20 * 3600
+    assert eval_datetime_in("days between christmas and new year", dec30, -8 * 3600, .None, LocaleFormat {}) is .Some(DateTimeAnswer { copy_text: "7 days", .. })
+    assert eval_datetime_in("days between dec 20 and jan 5", dec30, -8 * 3600, .None, LocaleFormat {}) is .Some(DateTimeAnswer { copy_text: "16 days", .. })
+    assert eval_datetime_in("2 weeks before new year", dec30, -8 * 3600, .None, LocaleFormat {}) is .Some(DateTimeAnswer { copy_text: "2026-12-18", .. })
+    assert eval_datetime_in("days between today and new year", dec30, -8 * 3600, .None, LocaleFormat {}) is .Some(DateTimeAnswer { copy_text: "2 days", .. })
+}

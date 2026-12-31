@@ -25,7 +25,8 @@
 } while (0)
 
 // Minimal stubs for shell/wm/http symbols referenced by os_linux*.c.
-bool gui2_linux_shell_is_headless(uint64_t host) { (void)host; return true; }
+static bool g_test_headless = true;
+bool gui2_linux_shell_is_headless(uint64_t host) { (void)host; return g_test_headless; }
 uint64_t gui2_linux_shell_set_panel_height(uint64_t host, uint64_t h_pt, bool sync_tx) {
     (void)host; (void)h_pt; (void)sync_tx; return 1uLL;
 }
@@ -752,6 +753,8 @@ static void test_reduced_motion(const char *root) {
     printf("PASS test_reduced_motion\n");
 }
 
+#include "wl_clip_offer_test_cases.h"
+
 int main(void) {
     char root[] = "/tmp/sb-perf-audio-XXXXXX";
     CHECK(mkdtemp(root) != NULL);
@@ -759,6 +762,7 @@ int main(void) {
     test_icon_atlas_grow();
     test_fc_face_index();
     test_clip_gen_gate(root);
+    test_wl_data_device_offer_poll(root);
     test_audio_read(root);
     test_reduced_motion(root);
     char cmd[256];

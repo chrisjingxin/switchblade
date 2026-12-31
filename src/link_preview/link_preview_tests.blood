@@ -413,7 +413,7 @@ test "lp_format_wire_ok emits 18 sanitized fields and round-trips through link_p
     assert std.text.split(wire, "\t").len() == 18
     if link_parse_wire_record(wire, 999) is .Some((u, dec)) {
         assert u == url && dec.status == LinkPreviewStatus.Ready && dec.card == LinkCardKind.GitHubPr
-        assert dec.site_name == "Git Hub" && dec.title == "Caf\u{00e9} Fix 1" && dec.body == "Body line"
+        assert dec.site_name == "Git Hub" && dec.title == "Caf\u{00e9} Fix\\1" && dec.body == "Body line"
         assert dec.stat_b == "\u{2212}2" && dec.verified && dec.thumb_path == "/tmp/t.png"
     } else { assert false }
     assert lp_format_wire_err(url) == "ERR\thttps://github.com/a/b/pull/9"

@@ -1,0 +1,212 @@
+/// Regression tests for `ctl` argument validation, agent guide config keys, and locale currency reset.
+namespace switchblade
+
+test "ctl subcommands print usage on --help and reject invalid arguments without contacting the socket" {
+    provide { std.sys.Host, std.os.Libc, AppTest } {
+        let tmp = "${std.sys.temp_dir()}/sb-ctl-args-${std.sys.Process.pid()}-${std.perf.now_ns()}"
+        let _ = std.sys.Fs.remove_tree(tmp) ?? ()
+        defer { let _ = std.sys.Fs.remove_tree(tmp) ?? () }
+        std.sys.Fs.make_dir_all(tmp)?
+        let cap = "$tmp/req.json"
+        let sock = "$tmp/s.sock"
+        let iso_home = resolve_store_home("/fixture", tmp)
+
+        provide { CtlCaptureSocket(cap.clone()) } {
+            let help_cmds: Vec<str> = [
+                "status", "state", "quit", "show", "hide", "active-tab", "commands",
+                "inspect", "screenshot", "logs", "pin", "reload", "reload-shaders",
+                "mode", "toast", "search", "run", "open", "quicklinks", "snippets", "mcp",
+            ]
+            for cmd in help_cmds {
+                assert cli_try_run_subcommand(["ctl", "--socket", sock.clone(), cmd.clone(), "--help"], iso_home) is .Some(0)
+                assert cli_try_run_subcommand(["ctl", "--socket", sock.clone(), cmd.clone(), "-h"], iso_home) is .Some(0)
+                assert !std.sys.Fs.exists(cap)?
+            }
+
+            let bad_calls: Vec<Vec<str>> = [
+                ["status", "--bogus"],
+                ["state", "extra"],
+                ["quit", "now"],
+                ["quit", "--help", "--extra"],
+                ["show", "--bogus"],
+                ["hide", "extra"],
+                ["active-tab", "--bogus"],
+                ["commands", "--bogus"],
+                ["mcp", "--bogus"],
+                ["inspect", "--bogus"],
+                ["inspect", "--mode", "timers", "extra"],
+                ["screenshot", "a.png", "b.png"],
+                ["logs", "--limit"],
+                ["logs", "--limit", "abc"],
+                ["logs", "--limit", "-5"],
+                ["logs", "--limit", "4294967296"],
+                ["logs", "--limit", "--clear"],
+                ["logs", "--bogus"],
+                ["pin", "maybe"],
+                ["pin", "on", "extra"],
+                ["reload", "--bogus"],
+                ["reload", "a.dylib", "b.dylib"],
+                ["reload-shaders", "--dir"],
+                ["reload-shaders", "--bogus"],
+                ["mode", "timers", "--bogus"],
+                ["mode", "timers", "extra"],
+                ["mode", "--bogus"],
+                ["open", "switchblade://a", "extra"],
+                ["quicklinks", "list", "--bogus"],
+                ["quicklinks", "remove", "a", "b"],
+                ["quicklinks", "save-tab", "--bogus"],
+                ["quicklinks", "save-tab", "--keyword"],
+                ["quicklinks", "save-tab", "--keyword", "--name"],
+                ["snippets", "list", "--bogus"],
+                ["snippets", "remove", "a", "b"],
+                ["{\"op\":\"status\"}", "extra"],
+            ]
+            for tail in bad_calls {
+                let argv: Vec<str> = ["ctl", "--socket", sock.clone()]
+                for tok in tail { argv.push(tok.clone()) }
+                assert cli_try_run_subcommand(argv, iso_home) is .Some(2)
+                assert !std.sys.Fs.exists(cap)?
+            }
+
+            // Valid invocations still send the expected control request.
+            assert cli_try_run_subcommand(["ctl", "--socket", sock.clone(), "pin", "on"], iso_home) is .Some(0)
+            let r_pin = json_parse(std.sys.Fs.read_text(cap)?) ?? std.json.Value.Null
+            assert json_str(r_pin, "op") == "pin" && json_str(r_pin, "mode") == "on"
+
+            assert cli_try_run_subcommand(["ctl", "--socket", sock.clone(), "pin"], iso_home) is .Some(0)
+            let r_pin_def = json_parse(std.sys.Fs.read_text(cap)?) ?? std.json.Value.Null
+            assert json_str(r_pin_def, "mode") == "toggle"
+
+            assert cli_try_run_subcommand(["ctl", "--socket", sock.clone(), "logs", "--limit", "5", "--clear"], iso_home) is .Some(0)
+            let r_logs = std.sys.Fs.read_text(cap)?
+            assert r_logs.contains("\"limit\":5") && r_logs.contains("\"clear\":true")
+
+            assert cli_try_run_subcommand(["ctl", "--socket", sock.clone(), "mode", "timers", "--reveal"], iso_home) is .Some(0)
+            let r_mode = json_parse(std.sys.Fs.read_text(cap)?) ?? std.json.Value.Null
+            assert json_str(r_mode, "mode") == "timers" && json_bool(r_mode, "reveal", false)
+
+            assert cli_try_run_subcommand(["ctl", "--socket", sock.clone(), "quicklinks", "save-tab", "--keyword", "gh", "--name", "GitHub"], iso_home) is .Some(0)
+            let r_tab = json_parse(std.sys.Fs.read_text(cap)?) ?? std.json.Value.Null
+            assert json_str(r_tab, "keyword") == "gh" && json_str(r_tab, "name") == "GitHub"
+
+            assert cli_try_run_subcommand(["ctl", "--socket", sock.clone(), "quit"], iso_home) is .Some(0)
+            let r_quit = json_parse(std.sys.Fs.read_text(cap)?) ?? std.json.Value.Null
+            assert json_str(r_quit, "op") == "quit"
+        }
+    }
+}
+
+test "ctl_apply_pin rejects unknown modes and keeps toggle, on, and off" {
+    let st = test_launcher(ViewMode.Root, false)
+    assert !st.rt.pin_dev
+    let bad = ctl_apply_pin(mut st, "maybe", 1)
+    assert !ctl_response_is_ok(bad) && !st.rt.pin_dev
+    assert ctl_response_is_ok(ctl_apply_pin(mut st, "on", 2)) && st.rt.pin_dev
+    assert ctl_response_is_ok(ctl_apply_pin(mut st, "toggle", 3)) && !st.rt.pin_dev
+    assert ctl_response_is_ok(ctl_apply_pin(mut st, "", 4)) && st.rt.pin_dev
+    assert ctl_response_is_ok(ctl_apply_pin(mut st, "off", 5)) && !st.rt.pin_dev
+}
+
+test "site/skill.md lists only valid config keys under Key settings" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("site/skill.md")?
+        assert !text.contains("labs.gif_mode")
+        let in_section = false
+        let checked: u64 = 0
+        for line in text.lines() {
+            if line.starts_with("Key settings (") {
+                in_section = true
+                continue
+            }
+            if !in_section { continue }
+            if line.len() == 0 { continue }
+            if !line.starts_with("- ") { break }
+            // Only the key prefix before ':' (if any) lists config keys; prose after ':' lists values.
+            let head = match (try line.find(":")).ok() {
+                .Some(pos) => line[0..pos].clone()
+                .None => line.clone()
+            }
+            let parts = head.split("`")
+            let i: u64 = 1
+            while i < parts.len() {
+                let tok = parts[i]
+                if tok != "false" && tok != "summon" {
+                    assert config_lookup_idx(tok) is .Ok(_)
+                    checked += 1
+                }
+                i += 2
+            }
+        }
+        assert checked >= 30
+    }
+}
+
+test "live config reset of default_currency restores the locale currency immediately" {
+    provide { std.sys.Host, AppTest } {
+        provide { switchblade_host.DesktopHost, Store.Live } {
+            let tmp = "${std.sys.temp_dir()}/sb-currency-reset-${std.sys.Process.pid()}-${std.perf.now_ns()}"
+            let _ = std.sys.Fs.remove_tree(tmp) ?? ()
+            defer { let _ = std.sys.Fs.remove_tree(tmp) ?? () }
+            let home = resolve_store_home("/fixture", tmp)
+            std.sys.Fs.make_dir_all(host_config_dir(home))?
+            let host = HostHandle { raw: 0 }
+            let st = test_launcher(ViewMode.Root, false)
+            st.home = home.clone()
+            st.rt.locale_currency = "GBP"
+            locale_apply_default_currency(mut st.overrides, st.rt.locale_currency)
+            assert st.overrides.default_currency == "GBP" && !st.overrides.default_currency_set
+
+            let key_req = json_parse("{\"key\":\"default_currency\"}") ?? std.json.Value.Null
+            for code in ["EUR", "USD"] {
+                let set_req = json_parse("{\"key\":\"default_currency\",\"value\":\"$code\"}") ?? std.json.Value.Null
+                assert ctl_response_is_ok(ctl_config_dispatch_live(mut st, host, ControlOp.ConfigSet, set_req, 1))
+                assert st.overrides.default_currency == code && st.overrides.default_currency_set
+                let reply = ctl_config_dispatch_live(mut st, host, ControlOp.ConfigReset, key_req, 2)
+                assert ctl_response_is_ok(reply)
+                let data = json_get(json_parse(reply) ?? std.json.Value.Null, "data") ?? std.json.Value.Null
+                assert json_str(data, "value") == "GBP"
+                assert json_str(data, "previous") == code
+                assert json_bool(data, "changed", false)
+                assert st.overrides.default_currency == "GBP" && !st.overrides.default_currency_set
+                assert !host_read_config_text(home, "overrides.tsv").contains("DC\t")
+                let boot = load_override_store(home)
+                locale_apply_default_currency(mut boot, "GBP")
+                assert boot.default_currency == "GBP" && !boot.default_currency_set
+            }
+
+            // Explicit GBP override resets cleanly with changed=false while removing the stored row.
+            let gbp_req = json_parse("{\"key\":\"default_currency\",\"value\":\"GBP\"}") ?? std.json.Value.Null
+            assert ctl_response_is_ok(ctl_config_dispatch_live(mut st, host, ControlOp.ConfigSet, gbp_req, 3))
+            assert host_read_config_text(home, "overrides.tsv").contains("DC\tGBP")
+            let gbp_rst = ctl_config_dispatch_live(mut st, host, ControlOp.ConfigReset, key_req, 4)
+            let gbp_data = json_get(json_parse(gbp_rst) ?? std.json.Value.Null, "data") ?? std.json.Value.Null
+            assert json_str(gbp_data, "value") == "GBP" && !json_bool(gbp_data, "changed", true)
+            assert !st.overrides.default_currency_set && !host_read_config_text(home, "overrides.tsv").contains("DC\t")
+
+            // reset --all after setting USD restores GBP and reports default_currency as changed.
+            let usd_req = json_parse("{\"key\":\"default_currency\",\"value\":\"USD\"}") ?? std.json.Value.Null
+            assert ctl_response_is_ok(ctl_config_dispatch_live(mut st, host, ControlOp.ConfigSet, usd_req, 5))
+            let all_req = json_parse("{\"all\":true}") ?? std.json.Value.Null
+            let all_reply = ctl_config_dispatch_live(mut st, host, ControlOp.ConfigReset, all_req, 6)
+            assert ctl_response_is_ok(all_reply)
+            assert all_reply.contains("\"default_currency\"")
+            assert st.overrides.default_currency == "GBP" && !st.overrides.default_currency_set
+            assert !host_read_config_text(home, "overrides.tsv").contains("DC\t")
+
+            // A second reset --all on an already-default GBP system does not report default_currency changed.
+            let all_again = ctl_config_dispatch_live(mut st, host, ControlOp.ConfigReset, all_req, 7)
+            assert ctl_response_is_ok(all_again)
+            assert !all_again.contains("\"default_currency\"")
+            assert st.overrides.default_currency == "GBP"
+
+            // A US locale still resets to USD.
+            st.rt.locale_currency = "USD"
+            let eur_req = json_parse("{\"key\":\"default_currency\",\"value\":\"EUR\"}") ?? std.json.Value.Null
+            assert ctl_response_is_ok(ctl_config_dispatch_live(mut st, host, ControlOp.ConfigSet, eur_req, 8))
+            let us_rst = ctl_config_dispatch_live(mut st, host, ControlOp.ConfigReset, key_req, 9)
+            let us_data = json_get(json_parse(us_rst) ?? std.json.Value.Null, "data") ?? std.json.Value.Null
+            assert json_str(us_data, "value") == "USD" && json_bool(us_data, "changed", false)
+            assert st.overrides.default_currency == "USD" && !st.overrides.default_currency_set
+        }
+    }
+}

@@ -34,6 +34,7 @@ priv fn parse_expr_val(mut p: CalcParser) -> Option<CalcVal> {
         },
     }
     let acc: f64 = first.value
+    let scale: f64 = acc.abs()
     let acc_pct: bool = first.from_pct
     let ok: bool = true
     while p.pos < p.tokens.len() {
@@ -42,7 +43,10 @@ priv fn parse_expr_val(mut p: CalcParser) -> Option<CalcVal> {
             p.pos = p.pos + 1
             if parse_term(mut p) is .Some(rv) {
                 let delta = if rv.from_pct && !acc_pct { acc * rv.value } else { rv.value }
-                acc = if tok is CalcTok.Plus { acc + delta } else { acc - delta }
+                scale = std.num.max(scale, delta.abs())
+                let next = if tok is CalcTok.Plus { acc + delta } else { acc - delta }
+                acc = calc_snap_zero(next, scale)
+                if acc == 0.0 { scale = 0.0 }
                 acc_pct = acc_pct && rv.from_pct
             } else {
                 ok = false
@@ -406,7 +410,7 @@ priv fn calc_eval_special(trimmed: str) -> Option<CalcAnswer> {
 priv fn format_calc_number(v: f64) -> str {
     if v == 0.0 { return "0" }
     let av: f64 = v.abs()
-    if av > 1000000000000000.0 || (av >= 0.00000000001 && av < 0.000001) { return fmt_sci(v, 6) }
+    if av > 1000000000000000.0 || av < 0.000001 { return fmt_sci(v, 6) }
     let frac_digits: u8 = 10
     if is_finite_f64(v) && av <= 1000000000000000.0 {
         let whole: i64 = v.to_i64()

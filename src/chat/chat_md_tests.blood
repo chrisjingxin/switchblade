@@ -327,6 +327,24 @@ test "long CJK code block lines wrap inside the answer column (#993)" {
     assert p_rows == 2 && p_right <= CHAT_CONTENT_W && p_ok
 }
 
+test "box-drawing diagrams in code blocks stay one row per line (#1216)" {
+    let bar = std.text.repeat("─", 58)
+    let pad = std.text.repeat(" ", 51)
+    let ascii = std.text.repeat("-", 60)
+    let arrows = std.text.repeat("├→▼•…", 12)
+    let md = "```\n┌${bar}┐\n│ Client${pad}│\n└${bar}┘\n$ascii\n$arrows\n```"
+    let (rows, right, ok) = cmd_t_rows_and_right(md)
+    assert rows == 5 && right <= CHAT_CONTENT_W - CHAT_FENCE_PAD_X && ok
+
+    // Narrow 3-byte glyphs in monospace match one ASCII cell; wide CJK and kana stay wide.
+    assert chat_approx_width("─", 4) == chat_approx_width("-", 4)
+    assert chat_approx_width("→", 4) == CHAT_MONO_ADV
+    assert chat_approx_width("漢", 4) > CHAT_MONO_ADV
+    let kana = std.text.repeat("あいうえお", 16)
+    let (k_rows, k_right, k_ok) = cmd_t_rows_and_right("```\n$kana\n```")
+    assert k_rows >= 2 && k_right <= CHAT_CONTENT_W - CHAT_FENCE_PAD_X && k_ok
+}
+
 test "Chinese and Japanese paragraphs fill the answer column before wrapping (#999)" {
     for md in [
         "The quick brown fox jumps over the lazy dog and runs through the quiet forest until it reaches the river, where it stops to drink and rest in the shade before it sets off again toward the hills on the far side of the valley.",

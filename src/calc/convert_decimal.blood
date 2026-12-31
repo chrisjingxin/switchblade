@@ -140,7 +140,7 @@ priv fn conv_format_pow10_digits(negative: bool, mut ds: Vec<u8>, exp_in: i64) -
 /// Format the leading decimal literal of `lower` scaled by `10^(from_exp - to_exp)` using
 /// `conv_format` precision. Returns `.None` when the units do not share a power-of-10 ladder,
 /// the literal is oversized, or the magnitude is below 0.0001 (scientific notation fallback).
-priv fn conv_exact_pow10(lower: str, from: ConvUnit, to: ConvUnit) -> Option<str> {
+priv fn conv_exact_pow10(lower: str, from: ConvUnit, to: ConvUnit, style: NumberStyle) -> Option<str> {
     let delta = conv_pow10_delta(from, to) ?? return .None
     let i: u64 = 0
     let negative = false
@@ -150,7 +150,7 @@ priv fn conv_exact_pow10(lower: str, from: ConvUnit, to: ConvUnit) -> Option<str
     } else if i < lower.len() && lower.byte(i) == '+' {
         i = i + 1
     }
-    let span = calc_scan_decimal(lower, i, false, true) ?? return .None
+    let span = calc_scan_decimal_in(lower, i, false, true, style) ?? return .None
     let ds: Vec<u8> = []
     let frac_len: i64 = 0
     let in_frac = false

@@ -135,6 +135,7 @@ priv fn sp_push_undo(mut st: LauncherState) {
 }
 
 priv fn sp_history(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, redo: bool) needs { AppServices, std.sys.Clock } {
+    if st.live.scratchpad.read_failed { return () }
     let current = tr_snapshot(st)
     let edit = if redo {
         let next = st.live.scratchpad.redo.pop() ?? return ()
@@ -173,7 +174,7 @@ priv fn app_scratchpad_flush(mut st: LauncherState) -> bool needs { Store } {
 priv fn app_scratchpad_sync(mut st: LauncherState) needs { Store, TextMeasure } {
     st.live.scratchpad.cursor = ti_clamp(st.query, st.input.query_cursor)
     st.live.scratchpad.anchor = ti_clamp(st.query, st.input.query_anchor)
-    if st.live.scratchpad.text == st.query {
+    if st.live.scratchpad.read_failed || st.live.scratchpad.text == st.query {
         sp_ensure_layout(mut st)
         return ()
     }
@@ -201,11 +202,12 @@ priv fn app_scratchpad_on_enter(mut st: LauncherState, now_ns: u64) needs { Stor
             st.live.scratchpad.read_failed = false
             st.live.scratchpad.save_failed = false
         }
-    } else if st.home.len() > 0 && !st.live.scratchpad.dirty {
+    } else if st.home.len() > 0 && (!st.live.scratchpad.dirty || st.live.scratchpad.read_failed) {
         match Store.read_private_checked(host_data_path(st.home, SCRATCHPAD_FILE)) {
             ConfigRead.Text { text } => {
                 let norm = tr_normalize(text)
                 st.live.scratchpad.read_failed = false
+                st.live.scratchpad.dirty = false
                 if !st.live.scratchpad.loaded || norm != st.live.scratchpad.text {
                     st.live.scratchpad.cursor = norm.len()
                     st.live.scratchpad.anchor = norm.len()
@@ -217,6 +219,7 @@ priv fn app_scratchpad_on_enter(mut st: LauncherState, now_ns: u64) needs { Stor
             }
             ConfigRead.Missing => {
                 st.live.scratchpad.read_failed = false
+                st.live.scratchpad.dirty = false
                 if !st.live.scratchpad.loaded {
                     st.live.scratchpad.text = ""
                     st.live.scratchpad.cursor = 0
@@ -266,7 +269,7 @@ priv fn app_scratchpad_leave(mut st: LauncherState, host: HostHandle) needs { St
     if st.mode is ViewMode.Scratchpad {
         st.live.scratchpad.cursor = ti_clamp(st.query, st.input.query_cursor)
         st.live.scratchpad.anchor = ti_clamp(st.query, st.input.query_anchor)
-        if st.live.scratchpad.text != st.query {
+        if !st.live.scratchpad.read_failed && st.live.scratchpad.text != st.query {
             st.live.scratchpad.text = st.query.clone()
             if st.is_live() { st.live.scratchpad.dirty = true }
         }
@@ -278,10 +281,14 @@ priv fn app_scratchpad_leave(mut st: LauncherState, host: HostHandle) needs { St
 
 @budget(max_heap_allocs: 0)
 priv fn app_scratchpad_editing(st: LauncherState) -> bool {
-    st.visible && st.mode is ViewMode.Scratchpad && !st.overlay.actions.open && st.overlay.card is PanelCard.None
+    st.visible && st.mode is ViewMode.Scratchpad && !st.live.scratchpad.read_failed && !st.overlay.actions.open && st.overlay.card is PanelCard.None
 }
 
 priv fn app_scratchpad_ime(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, commit: bool, text: str) needs { AppServices, std.sys.Clock, std.sys.Random } {
+    if st.live.scratchpad.read_failed {
+        st.live.scratchpad.marked = ""
+        return ()
+    }
     st.live.scratchpad.marked = if commit { "" } else { text.clone() }
     st.dirty = true
     if commit && text.len() > 0 {
@@ -383,10 +390,10 @@ priv fn build_scratchpad_actions(sp: ScratchpadState, query: str, can_open_edito
     if can_open_editor {
         out.push(act_make(RowActionKind.OpenInEditor, "Open in Editor", "arrow.up.forward.square", "⌘E"))
     }
-    if sp.undo.len() > 0 {
+    if !sp.read_failed && sp.undo.len() > 0 {
         out.push(act_make(RowActionKind.ScratchpadUndo, "Undo", "arrow.uturn.backward", "⌘Z"))
     }
-    if query.len() > 0 {
+    if !sp.read_failed && query.len() > 0 {
         let g = out.len()
         out.push(act_make(RowActionKind.ScratchpadClear, "Clear Note", "trash", ""))
         if g > 0 { act_mark_group(mut out, g) }
@@ -409,7 +416,7 @@ priv fn app_exec_scratchpad_action(
             host_haptic(host, HapticKind.Alignment)
         }
         RowActionKind.ScratchpadUndo => sp_history(mut st, mut vs, host, false)
-        RowActionKind.ScratchpadClear => if st.query.len() > 0 {
+        RowActionKind.ScratchpadClear => if !st.live.scratchpad.read_failed && st.query.len() > 0 {
             sp_push_undo(mut st)
             st.query = ""
             st.input.query_cursor = 0

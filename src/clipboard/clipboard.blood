@@ -236,7 +236,7 @@ priv fn clip_make_entry(id: ClipId, text: str, now_s: i64) -> ClipEntry {
     let (char_count, line_count) = clip_char_and_line_count(text)
     let kind = classify_clip_text(text)
     let link_meta = if kind is ClipKind.Link { link_parse_tier0(text) } else { LinkPreview {} }
-    let lower = if kind is ClipKind.Link { clip_link_lower(text, link_meta) } else { std.text.lower(text) }
+    let lower = if kind is ClipKind.Link { clip_link_lower(text, link_meta) } else { idx_lower(text) }
     ClipEntry {
         id,
         text: text.clone(),
@@ -252,7 +252,7 @@ priv fn clip_make_entry(id: ClipId, text: str, now_s: i64) -> ClipEntry {
 
 priv fn clip_image_lower(img_w: u32, img_h: u32, ocr_text: str) -> str {
     if ocr_text.len() > 0 {
-        std.text.lower("image ${img_w}x${img_h} $ocr_text")
+        idx_lower("image ${img_w}x${img_h} $ocr_text")
     } else {
         std.text.lower("image ${img_w}x${img_h}")
     }

@@ -153,6 +153,39 @@ test "Linux Open in Terminal script splits TERMINAL args, falls back, and reject
         assert run_term_script_case(script, work, pbin, "ptyxis --tab")
         assert wait_term_script_log(logp) == "ptyxis|--tab|ARGV0="
 
+        // 6. Xfce, MATE, Terminator, and x-terminal-emulator work when alone on PATH (#1271).
+        let ed_script = linux_open_in_editor_script()
+        let ed_target = "$tmp/note.txt"
+        std.sys.Fs.write(ed_target, std.bytes.of_str(""))?
+        for (tname, flag) in [
+            ("xfce4-terminal", "-x"),
+            ("mate-terminal", "-x"),
+            ("terminator", "-x"),
+            ("x-terminal-emulator", "-e"),
+        ] {
+            let sbin = "$tmp/sbin_$tname"
+            std.sys.Fs.make_dir_all(sbin)?
+            std.sys.Fs.write("$sbin/$tname", std.bytes.of_str(stub))?
+            std.sys.Fs.write("$sbin/nohup", std.bytes.of_str("#!/bin/sh\nexec \"${d}@\"\n"))?
+            assert shell_exec_ok("/bin/chmod", ["0755", "$sbin/$tname", "$sbin/nohup"])
+            assert run_term_script_case(script, work, sbin, "")
+            assert wait_term_script_log(logp) == "$tname|ARGV0="
+            let ecmd = std.sys.command("/usr/bin/env")
+            std.sys.arg(mut ecmd, "-i")
+            std.sys.arg(mut ecmd, "PATH=$sbin")
+            std.sys.arg(mut ecmd, "EDITOR=nvim")
+            std.sys.arg(mut ecmd, "/bin/sh")
+            std.sys.arg(mut ecmd, "-c")
+            std.sys.arg(mut ecmd, ed_script)
+            std.sys.arg(mut ecmd, "_")
+            std.sys.arg(mut ecmd, ed_target)
+            std.sys.timeout(mut ecmd, 3_000_000_000)
+            assert shell_run_status_ok(ecmd) ?? false
+            assert wait_term_script_log(logp) == "$tname|$flag|nvim|$ed_target|ARGV0="
+            assert std.text.contains(oc_linux_term_launch_script(), tname)
+            assert std.text.contains(ssh_linux_term_launch_script(), tname)
+        }
+
         std.sys.Fs.remove_tree(tmp)?
     }
 }

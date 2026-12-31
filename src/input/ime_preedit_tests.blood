@@ -291,3 +291,34 @@ test "app_ime_cursor_for follows scope pill, Actions filter, editors, and Settin
         }
     }
 }
+
+test "app_ime_cursor_for follows the caret on Applications and Default Currency (#1256)" {
+    provide { std.sys.Host, AppTest } {
+        provide { TextMeasure.Fixed } {
+            let host = HostHandle { raw: 0 }
+            for currency: bool in [false, true] {
+                let vs = LauncherViewState.new()
+                let st = test_launcher(ViewMode.Settings, true)
+                st.visible = true
+                if currency { app_open_currency_page(mut st) } else { app_open_apps_page(mut st) }
+                for ch: u32 in "dollar".chars() {
+                    app_handle_text(mut st, mut vs, host, ch.to_i32(), 1000)
+                }
+                let _ = render_launcher(mut vs, st, FrameOptions { mode: st.mode, scope: st.scope, headless: true }, 1764590400, 1_000_000_000)
+                let field = vs.mode_search ?? ui.Rect.zero()
+                let ime = app_ime_cursor_for(st)
+                assert ime.active == 1
+                assert ime.x == field.x + vs.query_caret_x
+                assert ime.y >= field.y && ime.y + ime.h <= field.bottom()
+                assert ime.sel_start == 6 && ime.sel_end == 6
+
+                // Moving the caret and extending a selection updates both anchor and UTF-16 range.
+                app_settings_page_set_caret(mut st, 2, 5)
+                let _ = render_launcher(mut vs, st, FrameOptions { mode: st.mode, scope: st.scope, headless: true }, 1764590400, 1_000_000_000)
+                let mid = app_ime_cursor_for(st)
+                assert mid.x == field.x + vs.query_caret_x
+                assert mid.sel_start == 2 && mid.sel_end == 5
+            }
+        }
+    }
+}

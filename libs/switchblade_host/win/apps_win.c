@@ -2272,7 +2272,7 @@ static uint32_t sb_cpu_delta(DWORD pid, uint64_t cur100, uint64_t wall100) {
 
 static void sb_ports_add(SbPort *ports, size_t *n, size_t cap, DWORD pid, uint16_t port) {
     if (!ports || pid == 0u || port == 0u || *n >= cap) return;
-    for (size_t i = 0; i < *n; i++) if (ports[i].pid == pid) return;
+    for (size_t i = 0; i < *n; i++) if (ports[i].pid == pid && ports[i].port == port) return;
     ports[*n].pid = pid;
     ports[*n].port = port;
     (*n)++;
@@ -2309,9 +2309,25 @@ static size_t sb_listening_ports(SbPort *ports, size_t cap) {
     return n;
 }
 
-static uint16_t sb_port_for(const SbPort *ports, size_t n, DWORD pid) {
-    for (size_t i = 0; i < n; i++) if (ports[i].pid == pid) return ports[i].port;
-    return 0u;
+static void sb_write_ports_for(SbU8 *b, const SbPort *ports, size_t n, DWORD pid) {
+    uint16_t found[32];
+    size_t count = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (ports[i].pid != pid || ports[i].port == 0u) continue;
+        uint16_t port = ports[i].port;
+        size_t pos = 0;
+        while (pos < count && found[pos] < port) pos++;
+        if (pos < count && found[pos] == port) continue;
+        if (pos >= 32u) continue;
+        if (count < 32u) count++;
+        for (size_t j = count - 1u; j > pos; j--) found[j] = found[j - 1u];
+        found[pos] = port;
+    }
+    if (count == 0u) { sb_u8_u64(b, 0u); return; }
+    for (size_t i = 0; i < count; i++) {
+        if (i > 0u) sb_u8_ch(b, ',');
+        sb_u8_u64(b, (uint64_t)found[i]);
+    }
 }
 
 uint64_t switchblade_mac_list_processes(uint64_t host, uint8_t *buf, uint64_t cap) {
@@ -2357,12 +2373,10 @@ uint64_t switchblade_mac_list_processes(uint64_t host, uint8_t *buf, uint64_t ca
             CloseHandle(hm);
         }
         uint32_t cpu_x10 = sb_cpu_delta(p->pid, cpu100, wall100);
-        uint16_t port = sb_port_for(ports, nports, p->pid);
-
         sb_u8_u64(&b, (uint64_t)p->pid); sb_u8_ch(&b, '\t');
         sb_u8_u64(&b, (uint64_t)cpu_x10); sb_u8_ch(&b, '\t');
         sb_u8_u64(&b, mem_mb); sb_u8_ch(&b, '\t');
-        sb_u8_u64(&b, (uint64_t)port); sb_u8_ch(&b, '\t');
+        sb_write_ports_for(&b, ports, nports, p->pid); sb_u8_ch(&b, '\t');
         sb_u8_wide(&b, name); sb_u8_ch(&b, '\t');
         sb_u8_wide(&b, p->exe);
         sb_u8_ch(&b, '\n');

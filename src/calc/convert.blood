@@ -155,6 +155,11 @@ priv fn conv_lookup_with(word: str, rates: RateTable) -> Option<ConvUnit> {
 /// Read a signed decimal literal using the shared calculator scanner (supports `.` and unambiguous
 /// `,` decimals, `,` thousands separators, and dot-grouped `1.234,56`).
 priv fn conv_parse_number(s: str, at: u64) -> Option<ConvNumber> {
+    conv_parse_number_in(s, at, NumberStyle.CommaDot)
+}
+
+/// Locale-aware form of `conv_parse_number`, honoring `style`'s thousands and decimal separators.
+priv fn conv_parse_number_in(s: str, at: u64, style: NumberStyle) -> Option<ConvNumber> {
     let i: u64 = at
     let negative: bool = false
     if i < s.len() && s.byte(i) == '-' {
@@ -163,7 +168,7 @@ priv fn conv_parse_number(s: str, at: u64) -> Option<ConvNumber> {
     } else if i < s.len() && s.byte(i) == '+' {
         i = i + 1
     }
-    let span = calc_scan_decimal(s, i, false, true) ?? return .None
+    let span = calc_scan_decimal_in(s, i, false, true, style) ?? return .None
     let mag = calc_parse_span(s, i, span, 0) ?? return .None
     if !is_finite_f64(mag) { return .None }
     let value: f64 = if negative { -mag } else { mag }
@@ -407,15 +412,15 @@ priv fn conv_counterpart(u: ConvUnit, value: f64, rates: RateTable, default_curr
 }
 
 
-priv fn conv_parse_query(raw: str, lower: str, rates: RateTable, default_currency: str) -> Option<ConvQuery> {
-    if conv_parse_prefix_money(lower, 0) is .Some((code, num)) {
+priv fn conv_parse_query(raw: str, lower: str, rates: RateTable, default_currency: str, style: NumberStyle) -> Option<ConvQuery> {
+    if conv_parse_prefix_money(lower, 0, style) is .Some((code, num)) {
         let from_unit = conv_match_with(code, rates) ?? return Option<ConvQuery>.None
         return conv_tail_query(raw, lower, num, from_unit, skip_spaces(lower, num.end), rates, default_currency, false)
     }
-    if conv_parse_shorthand_money(raw, lower, 0, rates) is .Some((num, from_unit, after, need_explicit)) {
+    if conv_parse_shorthand_money(raw, lower, 0, rates, style) is .Some((num, from_unit, after, need_explicit)) {
         return conv_tail_query(raw, lower, num, from_unit, after, rates, default_currency, need_explicit)
     }
-    let num = conv_parse_number(lower, 0) ?? return Option<ConvQuery>.None
+    let num = conv_parse_number_in(lower, 0, style) ?? return Option<ConvQuery>.None
     let src_at = skip_spaces(lower, num.end)
     let src = conv_parse_unit_token(lower, src_at) ?? return Option<ConvQuery>.None
     let raw_src = conv_raw_token_text(raw, lower, src_at)
@@ -604,7 +609,7 @@ priv fn eval_convert_in(query: str, rates: RateTable, default_currency: str, fmt
     if conv_parse_feet_inches(text, lower, rates, default_currency) is .Some(fi) {
         return Option<ConvertAnswer>.Some(fi)
     }
-    let (parts, exact_lit) = match conv_parse_query(text, lower, rates, default_currency) {
+    let (parts, exact_lit) = match conv_parse_query(text, lower, rates, default_currency, fmt.numbers) {
         .Some(q) => (q, true)
         .None => (conv_parse_expr_query(text, lower, rates) ?? return .None, false)
     }
@@ -661,7 +666,7 @@ priv fn eval_convert_in(query: str, rates: RateTable, default_currency: str, fmt
         return Option<ConvertAnswer>.Some(ConvertAnswer { title: crypto_title, subtitle, copy_text: crypto_copy, category, note })
     }
     let copy_text: str = if exact_lit {
-        conv_exact_pow10(lower, parts.from, parts.to) ?? conv_format(result)
+        conv_exact_pow10(lower, parts.from, parts.to, fmt.numbers) ?? conv_format(result)
     } else {
         conv_exact_pow10_expr(text, lower, parts.to, rates) ?? conv_format(result)
     }
@@ -690,7 +695,7 @@ priv fn eval_convert_crypto_status_in(query: str, rates: RateTable, loading: boo
     let text: str = std.text.trim(query)
     let lower: str = std.text.lower(text)
     let probe = RateTable { fiat_usd_per: rates.fiat_usd_per, extra_fiat: rates.extra_fiat.clone(), crypto_usd_per: [1.0; 14] }
-    let parts = match conv_parse_query(text, lower, probe, default_currency) {
+    let parts = match conv_parse_query(text, lower, probe, default_currency, fmt.numbers) {
         .Some(q) => q
         .None => conv_parse_expr_query(text, lower, probe) ?? return .None
     }

@@ -64,12 +64,13 @@ git push origin custom
 | 个人版本 | 日期 | 上游基准 | 主要变更 |
 | --- | --- | --- | --- |
 | `0.1.20-custom.5+c965d63` | 2026-12-30 | `v0.1.20` (`c965d63`) | 合并官方 `v0.1.20`；简体中文汉化 + 天气/城市本地化；Liquid Glass 多色分层图标；fork 规范与常驻安装脚本 |
+| `0.1.22-custom.9+05a1258` | 2026-12-31 | `v0.1.22` (`05a1258`) | 合并官方 `v0.1.22`；接入上游应用本地化别名并保留定制应用显示名、拼音与中文搜索；Tab 补全、中文 UI 与彩色图标 |
 
 ## 5. 当前定制功能清单
 
 | 功能 | 主要隔离文件 | 上游薄钩子 / 变更点 | 上游替代后如何退场 |
 | --- | --- | --- | --- |
-| 简体中文汉化 + 中文搜索适配 + 天气/城市本地化 | `src/custom/l10n*.blood`、`src/custom/search_zh.blood`、`libs/switchblade_host/mac/custom_app_names_mac.h` | 设置页 `Language` 项、视图文本与命令本地化钩子；`emoji.blood`、`quicklinks.blood`、`search/results.blood`、`weather*.blood`、`gif_library.blood`、`sys_mac.m` 的中文搜索薄钩子 | 上游提供官方 zh-CN / i18n 后，删除 `src/custom/l10n*.blood`、`src/custom/search_zh*.blood`、`custom_app_names_mac.h` 与对应钩子 |
+| 简体中文汉化 + 中文搜索适配 + 天气/城市本地化 | `src/custom/l10n*.blood`、`src/custom/search_zh.blood`、`libs/switchblade_host/mac/custom_app_names_mac.h` | 设置页 `Language` 项、视图文本与命令本地化钩子；`emoji.blood`、`quicklinks.blood`、`search/results.blood`、`weather*.blood`、`gif_library.blood`、`sys_mac.m` 的中文搜索薄钩子；`sys_mac.m` 合并上游 `app_localized_mac.h` 的本地化别名与定制应用显示名/拼音钩子 | 上游提供官方 zh-CN / i18n 后，删除 `src/custom/l10n*.blood`、`src/custom/search_zh*.blood`、`custom_app_names_mac.h` 与对应钩子；仅保留上游 `app_localized_mac.h` 的功能 |
 | Liquid Glass 多色分层图标 | `libs/ui/mac/custom_color_icons_mac.h`、`src/custom/icon_tiles*.blood` | `libs/ui/` 新增 `ICON_HIERARCHICAL` / `ICON_RICH_COLOR` 与 `metal_mac.m` 分支；`view_components`、`view_settings`、`view_modes`、`view_hyperkey`、`view_row_icons`、`view_widget_strip` 薄钩子 | 上游提供官方彩色/多色 Liquid Glass 图标后，移除对应渲染分支、`custom_color_icons_mac.h` 与 `src/custom/icon_tiles*.blood` |
 | Fork 规范与常驻 App 安装脚本 | `docs/CUSTOM_FORK.md`、`scripts/custom-install-app.sh` | `AGENTS.md` 底部 `Fork Conventions` 短指针 | 长期保留 |
 | Root 搜索框 Tab 补全顶部建议 | `src/custom/tab_complete.blood` | `app_chat.blood` 的 `RootTabTarget.Complete`、`input_keys.blood` 的 Tab 处理、`view.blood` 的底部提示 | 上游将行内幽灵补全接到 Tab 后删除 |

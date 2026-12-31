@@ -7,7 +7,9 @@
 
 static const char *const k_os_lin_fallback_terms[] = {
     "xdg-terminal-exec", "ghostty", "kitty", "alacritty", "foot",
-    "wezterm", "konsole", "gnome-terminal", "ptyxis", "xterm",
+    "wezterm", "konsole", "gnome-terminal", "ptyxis",
+    "xfce4-terminal", "mate-terminal", "terminator",
+    "x-terminal-emulator", "xterm",
 };
 
 // Return the flag(s) a terminal expects before a multi-word command argv.

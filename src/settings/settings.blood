@@ -563,12 +563,9 @@ priv fn app_settings_step_appearance(mut st: LauncherState, host: HostHandle, fo
 }
 
 priv fn app_settings_step_glass(mut st: LauncherState, host: HostHandle, forward: bool) needs { AppServices } {
-    st.panel.glass = GlassSlots.step(st.panel.glass_slots, st.panel.glass, forward)
-    let _ = save_glass_config(st.home, st.panel.glass_slots, st.panel.glass)
-    host_sync_glass(host, st.panel.glass, st.panel.glass_slots)
+    let next_g = GlassSlots.step(st.panel.glass_slots, st.panel.glass, forward)
+    app_apply_glass_preset(mut st, host, next_g)
     host_haptic(host, HapticKind.Alignment)
-    app_clear_toast(mut st)
-    st.dirty = true
 }
 
 /// Step a clipboard policy row, persist it, and apply the new limits to the live history.
@@ -694,7 +691,7 @@ priv fn app_settings_step(mut st: LauncherState, host: HostHandle, forward: bool
     } else if row == SettingRow.Appearance {
         app_settings_step_appearance(mut st, host, forward, now_ns)
     } else if row == SettingRow.Accent {
-        app_settings_set_accent(mut st, host, accent_step(st.overrides.accent, forward))
+        app_settings_set_accent(mut st, host, accent_step(st.overrides.accent, forward), now_ns)
     } else if row == SettingRow.UiScale {
         app_step_ui_scale(mut st, host, forward, now_ns)
     } else if row == SettingRow.LabsFocusedSearch {

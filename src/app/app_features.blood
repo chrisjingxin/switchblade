@@ -327,6 +327,8 @@ priv fn app_tabs_handle_key(mut st: LauncherState, mut vs: LauncherViewState, ho
         app_exec_tab_action(mut st, host, RowActionKind.TabRefresh, now_ns)
     } else if mods.cmd && key == 'w' {
         app_exec_tab_action(mut st, host, RowActionKind.TabClose, now_ns)
+    } else if mods.only_cmd() && key == 's' {
+        app_exec_tab_action(mut st, host, RowActionKind.SaveCurrentPageQuicklink, now_ns)
     } else if key == KEY_RETURN {
         app_exec_tab_action(mut st, host, RowActionKind.TabFocus, now_ns)
     } else {

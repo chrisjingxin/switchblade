@@ -280,7 +280,7 @@ priv fn lp_job_page_host(job: LpJob) -> str {
 priv fn lp_parse_primary(job: LpJob, ev: HttpEvent, ct_lower: str) -> Option<LpMeta> {
     if job.provider is LpProvider.GenericOg {
         if !lp_html_ct_ok(ct_lower) { return .None }
-        let html = host_bytes_to_str(ev.body.view_of(), ev.body.len(), false)
+        let html = lp_decode_html_bytes(ev.body.view_of(), ct_lower)
         return lp_parse_og_html(html, lp_job_page_host(job))
     }
     if (ev.rflags & HTTP_RFLAG_TRUNCATED) != 0 { return .None }
@@ -372,7 +372,7 @@ priv fn lp_net_decide(mut job: LpJob, mut lp: LinkPreviewNetState, ev: HttpEvent
             if verified {
                 if lp_try_redirect(mut job, lp, ev, now_ns) is .Some(act) { return act }
                 if ev.status == 200 && lp_html_ct_ok(ct_lower) {
-                    let html = host_bytes_to_str(ev.body.view_of(), ev.body.len(), false)
+                    let html = lp_decode_html_bytes(ev.body.view_of(), ct_lower)
                     if lp_parse_og_html(html, lp_job_page_host(job)) is .Some(meta) {
                         job.meta = meta
                         return LpAction.StartMedia

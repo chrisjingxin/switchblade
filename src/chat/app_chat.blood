@@ -55,7 +55,14 @@ priv fn app_adopt_oc_session(
     }
     ChatState.adopt(mut st.chat, sid, title, dir_name)
     st.chat.adopted_status = OcStatus.from_code(status_code)
-    st.chat.pending_perm_id = oc_sessions_perm_id_for(st.live.oc_sessions, sid)
+    if oc_sessions_find(st.live.oc_sessions, sid) is .Some(cached) {
+        if oc_perm_id_is_valid(cached.perm_id) {
+            st.chat.pending_perm_id = cached.perm_id
+            st.chat.pending_perm_action = cached.perm_action
+        }
+        st.chat.queued_perms = cached.queued_perms
+        if cached.model.len() > 0 { st.chat.model = .Some(cached.model) }
+    }
     app_enter_mode(mut st, mut vs, host, ViewMode.Chat)
 }
 
@@ -514,9 +521,9 @@ priv fn app_reply_oc_permission(
     }
     let decision = if approve { "once" } else { "reject" }
     let _ = app_oc_reply_permission(mut st, host, sid, req_id, decision)
-    let _ = oc_sessions_set_status(mut st.live.oc_sessions, sid, OcStatus.Busy)
+    let _ = oc_sessions_resolve_permission(mut st.live.oc_sessions, sid, req_id)
     if ChatState.session_id(st.chat) == sid {
-        ChatState.resolve_permission(mut st.chat, approve, now_ns)
+        ChatState.resolve_permission(mut st.chat, req_id, approve, now_ns)
     }
     let verb = if approve { "Approved" } else { "Denied" }
     let msg = if label.len() > 0 { "$verb · $label" } else { "$verb permission" }

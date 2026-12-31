@@ -354,20 +354,20 @@ priv fn contact_word_start(hay: str, term: str) -> bool {
 
 priv fn contact_search_key(c: ContactEntry) -> ContactSearchKey {
     let emails_low: Vec<str> = []
-    for em in c.emails { emails_low.push(std.text.lower(em.value)) }
+    for em in c.emails { emails_low.push(idx_lower(em.value)) }
     let phones_low: Vec<str> = []
     let phones_digits: Vec<str> = []
     for ph in c.phones {
-        phones_low.push(std.text.lower(ph.value))
+        phones_low.push(idx_lower(ph.value))
         phones_digits.push(contact_normalize_phone(ph.value))
     }
     ContactSearchKey {
-        name_low: std.text.lower(contact_display_name(c)),
-        given_low: std.text.lower(c.given),
-        family_low: std.text.lower(c.family),
-        nickname_low: std.text.lower(c.nickname),
-        org_low: std.text.lower(c.organization),
-        job_low: std.text.lower(c.job_title),
+        name_low: idx_lower(contact_display_name(c)),
+        given_low: idx_lower(c.given),
+        family_low: idx_lower(c.family),
+        nickname_low: idx_lower(c.nickname),
+        org_low: idx_lower(c.organization),
+        job_low: idx_lower(c.job_title),
         emails_low,
         phones_low,
         phones_digits,

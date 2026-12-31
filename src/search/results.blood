@@ -338,7 +338,7 @@ priv fn res_collect_inline_answers(
     }
     if parse_kill_query(query) is .Some {
         let phits = filter_processes(procs, query)
-        for i: u64 in 0..std.num.min(phits.len(), 8) { pinned_inline.push(row_from_process(procs[phits[i]])) }
+        for i: u64 in 0..std.num.min(phits.len(), 8) { pinned_inline.push(row_from_process(procs[phits[i]], query)) }
         return true
     }
     false
@@ -377,7 +377,7 @@ priv fn build_root_rows_borrowed(
             let out: Vec<DisplayRow> = []
             if colon_port {
                 let phits = filter_processes(procs, query)
-                for i: u64 in 0..std.num.min(phits.len(), limit) { out.push(row_from_process(procs[phits[i]])) }
+                for i: u64 in 0..std.num.min(phits.len(), limit) { out.push(row_from_process(procs[phits[i]], query)) }
             }
             if emoji_sc && out.len() < limit {
                 for h in search_emojis(emojis, query, usage, ctx.now_s, limit - out.len()) {
@@ -481,7 +481,7 @@ priv fn build_root_rows_borrowed(
                 let tot: i64 = 0
                 let hl: u64 = 0
                 let ok: bool = true
-                let ws = compute_word_starts(ql.name)
+                let ws = if ql.name.len() == ql.name_lower.len() { compute_word_starts(ql.name) } else { compute_word_starts(ql.name_lower) }
                 for t in terms {
                     let m = match_sw_full(ql.name, ql.name_lower, ws, t, false)
                     if m.lexical_cb <= 0 { ok = false; break () }

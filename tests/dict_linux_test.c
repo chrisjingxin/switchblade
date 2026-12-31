@@ -439,9 +439,62 @@ static void test_http_error_statuses(void) {
     printf("PASS test_http_error_statuses\n");
 }
 
+// #1378: sb_http_run_hop passes --suppress-connect-headers so proxy CONNECT responses with any
+// 2xx reason phrase (such as Envoy's "HTTP/1.1 200 OK") are stripped by curl instead of being
+// parsed as the origin response.
+static void test_http_suppress_connect_headers(void) {
+    char dir[] = "/tmp/sb-http-proxy-XXXXXX";
+    CHECK(mkdtemp(dir) != NULL);
+    char curl_path[256], log_path[256], script[1024];
+    snprintf(curl_path, sizeof(curl_path), "%s/curl", dir);
+    snprintf(log_path, sizeof(log_path), "%s/args.log", dir);
+    snprintf(script, sizeof(script),
+        "#!/bin/sh\n"
+        "printf '%%s\\n' \"$@\" > '%s'\n"
+        "sup=0\n"
+        "for a in \"$@\"; do [ \"$a\" = \"--suppress-connect-headers\" ] && sup=1; done\n"
+        "if [ \"$sup\" -eq 0 ]; then printf 'HTTP/1.1 200 OK\\r\\n\\r\\n'; fi\n"
+        "printf 'HTTP/2 200\\r\\ncontent-type: application/json\\r\\n\\r\\n{\"ok\":true}'\n",
+        log_path);
+    int fd = open(curl_path, O_WRONLY | O_CREAT | O_TRUNC, 0700);
+    CHECK(fd >= 0);
+    CHECK(write(fd, script, strlen(script)) == (ssize_t)strlen(script));
+    close(fd);
+
+    const char *orig_path = getenv("PATH");
+    char saved_path[4096];
+    snprintf(saved_path, sizeof(saved_path), "%s", orig_path ? orig_path : "");
+    CHECK(setenv("PATH", dir, 1) == 0);
+
+    const char *methods[2] = { "GET", "HEAD" };
+    for (int m = 0; m < 2; m++) {
+        SbHttpJob *j = (SbHttpJob *)calloc(1, sizeof(SbHttpJob));
+        CHECK(j != NULL);
+        j->host = 1u; j->req_id = (uint64_t)(m + 1); j->max_bytes = 65536u;
+        snprintf(j->method, sizeof(j->method), "%s", methods[m]);
+        snprintf(j->url, sizeof(j->url), "https://example.invalid/rates");
+        atomic_store(&g_http_slots[0].cancelled, false);
+        g_last_kind = 0; g_last_status = 0; g_last_body[0] = 0; g_last_body_len = 0;
+        uint16_t rstatus = 0;
+        SbHttpHopResult hr = sb_http_run_hop(j, NULL, os_lin_mono_ns() + 5000000000uLL, &rstatus);
+        CHECK(hr == SB_HOP_DONE && g_last_kind == (uint8_t)'R' && g_last_status == 200u);
+        CHECK(strcmp(j->resp_ctype, "application/json") == 0);
+        if (m == 0) CHECK(strcmp(g_last_body, "{\"ok\":true}") == 0);
+        free(j);
+    }
+
+    if (saved_path[0]) CHECK(setenv("PATH", saved_path, 1) == 0);
+    else unsetenv("PATH");
+    unlink(curl_path);
+    unlink(log_path);
+    rmdir(dir);
+    printf("PASS test_http_suppress_connect_headers\n");
+}
+
 int main(void) {
     test_dictionary();
     test_sysmon_disk();
     test_http_error_statuses();
+    test_http_suppress_connect_headers();
     return 0;
 }

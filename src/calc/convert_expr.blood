@@ -85,11 +85,11 @@ priv fn conv_expr_eval(expr: str) -> Option<f64> {
 /// Parse one `<num> <unit>` (or `<sym><num>` / shorthand money) quantity at `at`.
 /// When `time_ctx` is true, bare `m` maps to minutes; when `css_ctx` is true, `pt` maps to CSS points.
 priv fn conv_expr_parse_qty(raw: str, lower: str, at: u64, rates: RateTable, time_ctx: bool, css_ctx: bool) -> Option<ConvExprQty> {
-    if conv_parse_prefix_money(lower, at) is .Some((code, num)) {
+    if conv_parse_prefix_money(lower, at, NumberStyle.CommaDot) is .Some((code, num)) {
         let unit = conv_match_with(code, rates) ?? return .None
         return .Some(ConvExprQty { value: num.value, unit, src_name: code, end: num.end, need_explicit: false, bare_m_as_min: false })
     }
-    if conv_parse_shorthand_money(raw, lower, at, rates) is .Some((num, unit, after, need_explicit)) {
+    if conv_parse_shorthand_money(raw, lower, at, rates, NumberStyle.CommaDot) is .Some((num, unit, after, need_explicit)) {
         return .Some(ConvExprQty { value: num.value, unit, src_name: "", end: after, need_explicit, bare_m_as_min: false })
     }
     let num = conv_parse_number(lower, at) ?? return .None

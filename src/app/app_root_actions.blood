@@ -59,6 +59,9 @@ priv fn app_record_and_hide(mut st: LauncherState, host: HostHandle, uri: str, r
 priv fn app_exec_root_action(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, row_idx: u64, action: RowActionKind, now_ns: u64) needs { AppServices, std.sys.Fs, std.sys.Clock } {
     if row_idx >= st.rows.len() { return () }
     let rkind = st.rows[row_idx].kind
+    if st.overlay.confirm_plugin is .Some && !(rkind is DisplayRowKind.PluginInline && (action is RowActionKind.Open | RowActionKind.PluginAction { .. })) {
+        let _ = app_clear_system_confirm(mut st)
+    }
     if rkind is DisplayRowKind.Quicklink {
         let row = st.rows[row_idx]
         let i = row.quicklink_id.raw.to_u64()

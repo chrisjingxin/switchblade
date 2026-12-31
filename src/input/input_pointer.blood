@@ -355,9 +355,7 @@ priv fn app_handle_mouse_down(mut st: LauncherState, mut vs: LauncherViewState, 
                 } else if !focused_compact(st) && hit_test_footer_actions(px, py) {
                     app_open_actions(mut st, host)
                 } else if st.panel.knobs_open && hit_test_footer_glass(px, py, st.panel.glass, st.panel.glass_slots) is .Some(next_g) {
-                    st.panel.glass = next_g
-                    host_sync_glass(host, st.panel.glass, st.panel.glass_slots)
-                    st.dirty = true
+                    app_apply_glass_preset(mut st, host, next_g)
                 } else if app_hit_root_widget(st, px, py) is .Some(wi) {
                     let aw = st.live.root_widgets[wi]
                     let card_r = root_widget_card_rect(wi, st.live.root_widgets.len(), root_widgets_wide_first(st.live.root_widgets), root_widget_y(st.scroll_y))
@@ -540,10 +538,15 @@ priv fn app_handle_mouse_down(mut st: LauncherState, mut vs: LauncherViewState, 
     if vs.text_drag is .None { vs.text_click = .None }
 }
 
+/// Sync the active glass to the native window with `theme.toml` overrides applied, without mutating saved state.
+priv fn app_sync_glass(st: LauncherState, host: HostHandle) needs { Panel } {
+    host_sync_glass(host, st.panel.custom_theme.apply_glass(st.panel.glass), st.panel.glass_slots)
+}
+
 priv fn app_apply_glass_preset(mut st: LauncherState, host: HostHandle, g: GlassConfig) needs { AppServices } {
     st.panel.glass = g
     let _ = save_glass_config(st.home, st.panel.glass_slots, st.panel.glass)
-    host_sync_glass(host, st.panel.glass, st.panel.glass_slots)
+    app_sync_glass(st, host)
     app_clear_toast(mut st)
     st.dirty = true
 }
@@ -556,14 +559,14 @@ priv fn app_sync_appearance(mut st: LauncherState, host: HostHandle) needs { Pan
     if st.panel.glass_slots.theme == theme { return () }
     st.panel.glass_slots.theme = theme
     st.panel.glass = glass_refresh_builtin(st.panel.glass, theme)
-    host_sync_glass(host, st.panel.custom_theme.apply_glass(st.panel.glass), st.panel.glass_slots)
+    app_sync_glass(st, host)
     st.dirty = true
 }
 
 priv fn app_persist_glass_slot(mut st: LauncherState, host: HostHandle, slot_num: u64, now_ns: u64) needs { AppServices } {
     let slot_ok = save_glass_slot(st.home, st.panel.glass_slots, slot_num, st.panel.glass)
     let cfg_ok = save_glass_config(st.home, st.panel.glass_slots, st.panel.glass)
-    host_sync_glass(host, st.panel.glass, st.panel.glass_slots)
+    app_sync_glass(st, host)
     app_set_toast(mut st, if slot_ok && cfg_ok { "Saved to Custom $slot_num" } else { "Couldn't save Custom $slot_num" }, now_ns)
 }
 
@@ -693,6 +696,7 @@ priv fn app_handle_menu(mut st: LauncherState, mut vs: LauncherViewState, host: 
         HostMenuEvent.BluetoothReady => app_bluetooth_on_ready(mut st, host, now_epoch_s())
         HostMenuEvent.AudioReady => app_audio_on_ready(mut st, host)
         HostMenuEvent.HotkeyStatus => app_on_summon_hotkey_status(mut st, ev.b != 0, if ev.b != 0 { host_read_summon_hotkey(host) } else { "" })
+        HostMenuEvent.EjectFailed => if ev.b > 0 { app_notify_hud(mut st, host, eject_disks_failed_toast(ev.b.to_u64()), AUDIO_TOAST_TTL_MS, now_ns) }
         HostMenuEvent.MenuItemsReady => app_menu_items_on_ready(mut st, host, now_epoch_s())
         HostMenuEvent.ContactsReady => app_contacts_on_ready(mut st, host)
         HostMenuEvent.CmdTabNext => { app_clear_root_back(mut st); app_cmd_tab_step(mut st, mut vs, host, 1, false, now_ns) }

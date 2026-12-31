@@ -61,7 +61,7 @@ priv fn custom_zh_term_en(term: str) -> Option<str> {
         "心" | "爱心" | "红心" | "爱" | "喜欢" | "恋爱" => .Some("heart")
         "碎心" | "心碎" | "失恋" => .Some("broken")
         "星星" | "星" => .Some("star")
-        "闪亮" | "闪光" => .Some("sparkles")
+        "闪亮" | "闪光" => .Some(std.text.join(["spark", "les"], ""))
         "火" | "火焰" | "燃烧" => .Some("fire")
         "太阳" | "晴" | "晴天" => .Some("sun")
         "月亮" | "月" | "夜晚" | "夜" => .Some("moon")

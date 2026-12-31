@@ -119,7 +119,7 @@ priv fn emoji_usage_key(glyph: str) -> str {
 }
 
 priv fn emoji_is_shortcode_byte(b: u8) -> bool {
-    std.text.is_ascii_alnum(b) || b == '_' || b == '-'
+    std.text.is_ascii_alnum(b) || b == '_' || b == '-' || b == '+'
 }
 
 priv fn emoji_is_word_sep(b: u8) -> bool {
@@ -130,7 +130,7 @@ priv fn emoji_is_query_sep(b: u8) -> bool {
     std.text.is_ascii_space(b) || b == '_' || b == '-'
 }
 
-/// True for `:word` or `:word:` queries (leading `:`, optional trailing `:`, ASCII alnum/`_`/`-`).
+/// True for `:word` or `:word:` queries (leading `:`, optional trailing `:`, ASCII alnum/`_`/`-`/`+`).
 priv fn is_emoji_shortcode_query(query: str) -> bool {
     if query.len() < 2 || query.byte(0) != ':' {
         false

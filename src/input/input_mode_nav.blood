@@ -187,6 +187,8 @@ priv fn app_handle_mode_nav(mut st: LauncherState, mut vs: LauncherViewState, ho
                     if st.selected < root_visible_count(st) && root_chord_action(key, mods, ViewMode.Root, root_selected_kind(st)) is .Some(chord_act) {
                         let row_i = st.selected
                         app_exec_root_action(mut st, mut vs, host, row_i, chord_act, now_ns)
+                    } else if !(st.platform.is_windows() && mods.ctrl) && app_plugin_inline_try_shortcut(mut st, host, key, mods, now_ns) {
+                        ()
                     } else if key == KEY_RETURN && !root_has_staged_create_event(st) && chat_has_ask_prefix(st.query) {
                         let prompt: str = chat_strip_ask_prefix(st.query)
                         app_enter_mode(mut st, mut vs, host, ViewMode.Chat)

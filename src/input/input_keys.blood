@@ -163,7 +163,7 @@ priv fn app_refresh_processes(mut st: LauncherState, mut vs: LauncherViewState, 
 priv fn app_reset_adopted_chat(mut st: LauncherState) {
     let gen = st.chat.gen
     let ctx = st.chat.ctx.clone()
-    st.chat = ChatState.new(gen)
+    st.chat = app_chat_reset_state(st, gen)
     st.chat.ctx = ctx
     st.dirty = true
 }
@@ -300,9 +300,8 @@ priv fn app_try_cmd_chord(mut st: LauncherState, mut vs: LauncherViewState, host
     } else if !m.shift && key == 'n' && st.mode is ViewMode.Chat {
         app_chat_new_thread(mut st, host, now_ns)
     } else if m.only_cmd() && st.mode is ViewMode.Root && (key == ']' || key == '[' || ((key == KEY_RIGHT || key == KEY_LEFT) && st.query.len() == 0)) {
-        st.panel.glass = GlassSlots.step(st.panel.glass_slots, st.panel.glass, key == ']' || key == KEY_RIGHT)
-        host_sync_glass(host, st.panel.glass, st.panel.glass_slots)
-        st.dirty = true
+        let next_g = GlassSlots.step(st.panel.glass_slots, st.panel.glass, key == ']' || key == KEY_RIGHT)
+        app_apply_glass_preset(mut st, host, next_g)
     } else if m.only_cmd() && st.mode is ViewMode.Settings && (key == ']' || key == '[') {
         app_settings_step_tab(mut st, mut vs, host, key == ']')
     } else if m.only_cmd() && key >= '1' && key <= '9' && st.mode is ViewMode.Root && !root_has_staged_create_event(st) {
@@ -367,6 +366,8 @@ priv fn app_try_cmd_chord(mut st: LauncherState, mut vs: LauncherViewState, host
         app_exec_root_action(mut st, mut vs, host, st.selected, RowActionKind.RefreshQuote, now_ns)
     } else if m.only_cmd() && key == 'g' && screenshots_is_active(st) { app_set_screenshots_grid(mut st, mut vs, host, !st.overrides.screenshots_grid)
     } else if m.only_cmd() && key == 'r' && screenshots_is_active(st) { app_refresh_screenshots(mut st, mut vs, host, now_ns)
+    } else if m.only_cmd() && key == 'r' && app_plugin_inline_try_shortcut(mut st, host, key, m, now_ns) {
+        ()
     } else if m.only_cmd() && key == 'r' && st.mode is ViewMode.Root {
         app_reindex(mut st, mut vs, host, now_ns)
     } else {

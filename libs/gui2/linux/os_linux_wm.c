@@ -6,6 +6,7 @@
 // an unsupported backend so Switchblade can say so instead of failing silently.
 #define _GNU_SOURCE
 #include "os_linux_internal.h"
+#include "os_linux_wm_strut.h"
 #include <inttypes.h>
 #include <stdarg.h>
 #include <stdatomic.h>
@@ -444,24 +445,8 @@ static void wm_x11_metrics(WmOut *o) {
         mons[3] = it.data->height_in_pixels;
         nmon = 1;
     }
-    for (uint32_t i = 0; i < nmon; i++) {
-        wm_put(o, "SCR\t%d\t%d\t%d\t%d\n", mons[i * 4u], mons[i * 4u + 1u], mons[i * 4u + 2u], mons[i * 4u + 3u]);
-    }
-
     uint32_t cur_desk = 0xFFFFFFFFu;
     bool has_desk = wm_prop32(c, root, wm_atom(c, "_NET_CURRENT_DESKTOP"), &cur_desk, 1) == 1;
-    uint32_t wa[4 * 32];
-    uint32_t nwa = wm_prop32(c, root, wm_atom(c, "_NET_WORKAREA"), wa, 4 * 32);
-    uint32_t wa_ix = (has_desk && cur_desk < 32u) ? cur_desk : 0u;
-    if (nwa >= (wa_ix + 1u) * 4u) {
-        wm_put(o, "WORKAREA\t%d\t%d\t%u\t%u\n", (int32_t)wa[wa_ix * 4u], (int32_t)wa[wa_ix * 4u + 1u], wa[wa_ix * 4u + 2u], wa[wa_ix * 4u + 3u]);
-    }
-
-    uint32_t active = 0;
-    if (wm_prop32(c, root, wm_atom(c, "_NET_ACTIVE_WINDOW"), &active, 1) == 1 && active != 0) {
-        wm_put(o, "ACTIVE\t%u\n", active);
-    }
-
     xcb_atom_t a_desk = wm_atom(c, "_NET_WM_DESKTOP");
     xcb_atom_t a_state = wm_atom(c, "_NET_WM_STATE");
     xcb_atom_t a_fs = wm_atom(c, "_NET_WM_STATE_FULLSCREEN");
@@ -474,6 +459,62 @@ static void wm_x11_metrics(WmOut *o) {
 
     static uint32_t clients[WM_MAX_CLIENTS];
     uint32_t ncl = wm_prop32(c, root, wm_atom(c, "_NET_CLIENT_LIST_STACKING"), clients, WM_MAX_CLIENTS);
+
+    // On multi-monitor X11, _NET_WORKAREA is one rectangle for the whole root, so a panel on a
+    // shorter or single monitor shrinks every other monitor. Prefer per-monitor EWMH struts.
+    int32_t root_w = it.data->width_in_pixels, root_h = it.data->height_in_pixels;
+    for (uint32_t i = 0; i < nmon; i++) {
+        int32_t rx = mons[i * 4u] + mons[i * 4u + 2u], ry = mons[i * 4u + 1u] + mons[i * 4u + 3u];
+        if (rx > root_w) root_w = rx;
+        if (ry > root_h) root_h = ry;
+    }
+    OsLinX11Strut struts[64];
+    uint32_t nstruts = 0;
+    if (nmon > 1u) {
+        static uint32_t clist[WM_MAX_CLIENTS];
+        uint32_t nlist = wm_prop32(c, root, wm_atom(c, "_NET_CLIENT_LIST"), clist, WM_MAX_CLIENTS);
+        const uint32_t *src = nlist > 0u ? clist : clients;
+        uint32_t nsrc = nlist > 0u ? nlist : ncl;
+        xcb_atom_t a_sp = wm_atom(c, "_NET_WM_STRUT_PARTIAL");
+        xcb_atom_t a_s = wm_atom(c, "_NET_WM_STRUT");
+        for (uint32_t i = 0; i < nsrc && nstruts < 64u; i++) {
+            xcb_window_t w = src[i];
+            uint32_t wdesk = 0xFFFFFFFFu;
+            if (has_desk && wm_prop32(c, w, a_desk, &wdesk, 1) == 1 && wdesk != 0xFFFFFFFFu && wdesk != cur_desk) continue;
+            OsLinX11Strut st = { 0 };
+            uint32_t s4[4] = { 0 };
+            bool got = (wm_prop32(c, w, a_sp, st.v, 12) == 12u) ? os_lin_x11_strut_nonzero(&st)
+                     : (wm_prop32(c, w, a_s, s4, 4) == 4u && os_lin_x11_strut_from_legacy(s4, root_w, root_h, &st));
+            if (!got) continue;
+            uint32_t states[16];
+            uint32_t ns = wm_prop32(c, w, a_state, states, 16);
+            if (wm_has_atom(states, ns, a_hidden)) continue;
+            struts[nstruts++] = st;
+        }
+    }
+    for (uint32_t i = 0; i < nmon; i++) {
+        const int32_t *m = &mons[i * 4u];
+        if (nstruts > 0u) {
+            int32_t v[4];
+            os_lin_x11_apply_struts(m, root_w, root_h, struts, nstruts, v);
+            wm_put(o, "SCR\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n", m[0], m[1], m[2], m[3], v[0], v[1], v[2], v[3]);
+        } else {
+            wm_put(o, "SCR\t%d\t%d\t%d\t%d\n", m[0], m[1], m[2], m[3]);
+        }
+    }
+    if (nstruts == 0u) {
+        uint32_t wa[4 * 32];
+        uint32_t nwa = wm_prop32(c, root, wm_atom(c, "_NET_WORKAREA"), wa, 4 * 32);
+        uint32_t wa_ix = (has_desk && cur_desk < 32u) ? cur_desk : 0u;
+        if (nwa >= (wa_ix + 1u) * 4u) {
+            wm_put(o, "WORKAREA\t%d\t%d\t%u\t%u\n", (int32_t)wa[wa_ix * 4u], (int32_t)wa[wa_ix * 4u + 1u], wa[wa_ix * 4u + 2u], wa[wa_ix * 4u + 3u]);
+        }
+    }
+
+    uint32_t active = 0;
+    if (wm_prop32(c, root, wm_atom(c, "_NET_ACTIVE_WINDOW"), &active, 1) == 1 && active != 0) {
+        wm_put(o, "ACTIVE\t%u\n", active);
+    }
     uint32_t emitted = 0;
     // Stacking order is bottom to top; walk it top down so the window under Switchblade comes first.
     for (uint32_t k = ncl; k > 0 && emitted < WM_MAX_WINDOWS; k--) {

@@ -152,17 +152,37 @@ static NSString *contact_trim(NSString *value) {
 
 // Match whole identifiers only. Never infer "machine" from language, name
 // length alone, or the domain of an email. Preserve readable plus aliases.
+// Require interleaved letters and digits so long readable names with a year or
+// date (such as maria-fernanda-lopez-2019 or christopher_robinson1985) stay visible.
+static BOOL contact_opaque_token(NSString *value) {
+    NSUInteger n = value.length;
+    if (n < 24) return NO;
+    NSUInteger digits = 0;
+    NSUInteger transitions = 0;
+    int prev = 0; // 1 = letter, 2 = digit, 0 = separator/start
+    for (NSUInteger i = 0; i < n; i++) {
+        unichar c = [value characterAtIndex:i];
+        int kind = 0;
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) kind = 1;
+        else if (c >= '0' && c <= '9') { kind = 2; digits++; }
+        else if (c != '_' && c != '-') return NO;
+        if (kind != 0 && prev != 0 && kind != prev) transitions++;
+        prev = kind;
+    }
+    return digits >= 4 && transitions >= 4;
+}
+
 static BOOL contact_generated(NSString *value) {
     static NSRegularExpression *pattern;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         pattern = [NSRegularExpression regularExpressionWithPattern:
             @"^(?:(?:urn:uuid:|contact[-_:]|id[-_:])?\\{?(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|"
-             "[a-f0-9]{16,})\\}?(?::ABPerson)?|[0-9]{18,}|(?:contact|user|id)[-_:][0-9]{8,}|"
-             "(?=(?:[a-z_-]*[0-9]){4})(?=[a-z0-9_-]*[a-z])[a-z0-9_-]{24,})$"
+             "[a-f0-9]{16,})\\}?(?::ABPerson)?|[0-9]{18,}|(?:contact|user|id)[-_:][0-9]{8,})$"
             options:NSRegularExpressionCaseInsensitive error:nil];
     });
-    return [pattern firstMatchInString:value options:0 range:NSMakeRange(0, value.length)] != nil;
+    if ([pattern firstMatchInString:value options:0 range:NSMakeRange(0, value.length)] != nil) return YES;
+    return contact_opaque_token(value);
 }
 
 static NSString *contact_name(NSString *raw, NSString *identifier) {

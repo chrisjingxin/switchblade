@@ -164,6 +164,8 @@ _Static_assert(offsetof(ConfettiUniforms, field_dv) == 76, "ConfettiUniforms.fie
 #define SWITCHBLADE_MENU_AUDIO_READY        335
 // Async summon-hotkey bind result (e.g. Wayland GlobalShortcuts portal): b is 1 if bound, 0 if refused.
 #define SWITCHBLADE_MENU_HOTKEY_STATUS      336
+// Async Eject All Disks finished with failures: b is the count of disks that could not be ejected.
+#define SWITCHBLADE_MENU_EJECT_FAILED       337
 #define SWITCHBLADE_MENU_CONTEXT_READY      401
 #define SWITCHBLADE_MENU_EMOJI_SEMANTIC_READY 411
 // A scheduled paste returns a ticket (>1). Event b is +ticket for dispatch or -ticket for cancellation.
@@ -468,7 +470,7 @@ uint64_t switchblade_mac_windows_action(uint64_t host, uint64_t wid, uint64_t pi
 // Storage: a scan supersedes its predecessor, and an empty path cancels it.
 uint64_t switchblade_mac_import_review(uint64_t host, const uint8_t *text, uint64_t len, uint64_t ready, uint64_t skipped, uint64_t expanding);
 int64_t  switchblade_mac_import_password(uint64_t host, uint64_t retry, uint8_t *buf, uint64_t cap);
-uint64_t switchblade_mac_storage_scan(uint64_t host, const uint8_t *path, uint64_t len);
+uint64_t switchblade_mac_storage_scan(uint64_t host, const uint8_t *path, uint64_t len, uint64_t refresh);
 uint64_t switchblade_mac_storage_trash(uint64_t host, const uint8_t *bytes, uint64_t len);
 uint64_t switchblade_mac_storage_read(uint64_t host, uint8_t *buf, uint64_t cap);
 // Clean App Uninstaller: scan removable .app + allowlisted ~/Library data and move checked items to Trash.

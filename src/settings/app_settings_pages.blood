@@ -26,7 +26,7 @@ priv fn app_settings_step_backdrop(mut st: LauncherState, host: HostHandle, forw
     if !st.platform.is_windows() { return () }
     st.panel.glass.backdrop = st.panel.glass.backdrop.step(forward)
     let _ = save_glass_config(st.home, st.panel.glass_slots, st.panel.glass)
-    host_sync_glass(host, st.panel.glass, st.panel.glass_slots)
+    app_sync_glass(st, host)
     host_haptic(host, HapticKind.Alignment)
     app_set_toast(mut st, "Backdrop · ${glass_backdrop_name(st.panel.glass.backdrop)}", now_ns)
     st.dirty = true
@@ -245,8 +245,8 @@ priv fn app_settings_page_input_set_caret(mut st: LauncherState, caret: u64, anc
 }
 
 /// Persist overrides after an ignore-list edit; demo and headless runs keep them in memory.
-priv fn app_save_ignored(st: LauncherState) needs { Store } {
-    save_override_store(st.home, st.overrides)
+priv fn app_save_ignored(st: LauncherState) -> bool needs { Store } {
+    !st.is_live() || try_save_override_store(st.home, st.overrides)
 }
 
 /// Return in a list editor: add the trimmed draft, or explain the refusal.
@@ -272,8 +272,8 @@ priv fn app_ignored_page_commit(mut st: LauncherState, host: HostHandle) needs {
     if added {
         if includes { app_on_include_folders_changed(mut st, host) }
         if files { app_prune_excluded_file_rows(mut st) }
-        app_save_ignored(st)
-        app_ignored_page_set(mut st, "", "")
+        let saved = app_save_ignored(st)
+        app_ignored_page_set(mut st, "", if saved { "" } else { "Couldn't save settings" })
         app_ignored_page_show_newest(mut st)
     } else {
         let msg = if apps {
@@ -317,9 +317,8 @@ priv fn app_ignored_page_remove(mut st: LauncherState, host: HostHandle, idx: u6
     let undo = settings_ignored_undo(st)
     if undo.len() >= SETTINGS_IGNORED_UNDO_MAX { let _ = (try undo.remove(0)).ok() }
     undo.push(entry.clone())
-    app_save_ignored(st)
     app_ignored_page_put(mut st, d, "", move undo)
-    app_set_toast(mut st, "Removed $entry · ${st.platform.mod_symbol()}Z to undo", now_ns)
+    app_save_overrides_toast(mut st, "Removed $entry · ${st.platform.mod_symbol()}Z to undo", now_ns)
 }
 
 /// Restore the most recently removed entry on the open list editor (⌘Z / Ctrl+Z).
@@ -354,10 +353,9 @@ priv fn app_ignored_page_undo(mut st: LauncherState, host: HostHandle, now_ns: u
         if added {
             if includes { app_on_include_folders_changed(mut st, host) }
             if files { app_prune_excluded_file_rows(mut st) }
-            app_save_ignored(st)
             app_ignored_page_put(mut st, d, "", move undo)
             app_ignored_page_show_newest(mut st)
-            app_set_toast(mut st, "Restored $entry", now_ns)
+            app_save_overrides_toast(mut st, "Restored $entry", now_ns)
             return ()
         }
         undo.push(entry)
@@ -566,7 +564,7 @@ priv fn app_settings_click(mut st: LauncherState, mut vs: LauncherViewState, hos
     let ry = lv.row_y(st.scroll_y, row_i)
     if row_i < rows.len() && rows[row_i] == SettingRow.Accent {
         if hit_test_accent_swatch(ry, px, py) is .Some(acc) {
-            app_settings_set_accent(mut st, host, acc)
+            app_settings_set_accent(mut st, host, acc, now_ns)
             return ()
         }
     }

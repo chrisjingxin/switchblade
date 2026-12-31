@@ -73,3 +73,40 @@ test "preview_policy, tier-0 parsing, and cache keys accept mixed-case HTTPS sch
     assert link_cache_key_hex(upper.text) == link_cache_key_hex(lower.text)
     assert lp_normalize_fetch_url("  Https://example.com/Path?A=1\n") == "https://example.com/Path?A=1"
 }
+
+priv fn lp_preview_requests(url: str) -> Vec<str> needs { AppServices, HttpSimControl, std.sys.Clock } {
+    HttpSimControl.reset()
+    let st = test_launcher(ViewMode.Clipboard, false)
+    st.home = resolve_store_home("/Users/example", "/tmp/example-home")
+    st.visible = true
+    st.clipboard = ClipboardHistory.new()
+    st.clipboard.recording = true
+    assert ClipboardHistory.record(mut st.clipboard, url, 100)
+    app_refresh_clip_keep_at(mut st, .None, 100)
+    let host = HostHandle { raw: 1 }
+    app_maybe_fetch_selected_link(mut st, host, 1_000_000_000, 100)
+    app_maybe_fetch_selected_link(mut st, host, 2_000_000_000, 101)
+    HttpSimControl.requests().map(|r: HttpSimRequest| -> str { r.url.clone() })
+}
+
+test "preview_policy allows YouTube playlist IDs and known tracking IDs while blocking unknown tokens" {
+    provide { std.sys.Host, HttpSimStore, AppTest } { provide { Http.Sim } {
+        let yt = lp_preview_requests("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI&index=2")
+        assert yt.len() == 1
+        assert yt[0] == "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ&format=json"
+
+        let fb = lp_preview_requests("https://example.com/story?fbclid=IwAR0aB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2yZ3aB4cD5eF6gH7iJ8kL")
+        assert fb.len() == 1
+
+        assert lp_preview_requests("https://www.youtube.com/watch?v=dQw4w9WgXcQ&index=2").len() == 1
+        assert lp_preview_requests("https://example.com/story").len() == 1
+    } }
+    assert preview_policy("https://youtu.be/dQw4w9WgXcQ?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI") is PreviewPolicy.Fetchable
+    assert preview_policy("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI") is PreviewPolicy.Fetchable
+    assert preview_policy("https://example.com/story?gclid=AbCdEfGhIjKlMnOpQrStUvWxYz0123456789") is PreviewPolicy.Fetchable
+    // Non-YouTube `list`, unknown params, fragments, and accompanying secret keys stay blocked.
+    assert preview_policy("https://example.com/page?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI") is PreviewPolicy.NoFetch
+    assert preview_policy("https://example.com/share?p=AbCdEfGhIjKlMnOpQrStUvWxYz0123456789") is PreviewPolicy.NoFetch
+    assert preview_policy("https://example.com/story#fbclid=IwAR0aB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2yZ3aB4cD5eF6gH7iJ8kL") is PreviewPolicy.NoFetch
+    assert preview_policy("https://example.com/story?fbclid=IwAR0aB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2yZ3aB4cD5eF6gH7iJ8kL&token=abc") is PreviewPolicy.NoFetch
+}

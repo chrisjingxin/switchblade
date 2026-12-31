@@ -257,21 +257,36 @@ priv fn windows_key_label(key: str) -> str {
     }
 }
 
+/// The Linux shell maps physical Ctrl to MOD_CMD and Super to MOD_CTRL.
+/// Keep stored chords portable; only translate when displaying a shortcut.
+priv fn linux_key_label(key: str) -> str {
+    match key {
+        "⌘" => "Ctrl"
+        "⌥" => "Alt"
+        "⌃" => "Super"
+        "⇧" => "Shift"
+        "✦" => "Super+Ctrl+Alt"
+        "⎋" => "Esc"
+        _ => key.clone()
+    }
+}
+
 priv fn shortcut_text(platform: Platform, label: str) -> str {
-    if !platform.is_windows() { return label.clone() }
-    let has_win = false
+    if platform.is_macos() { return label.clone() }
+    let super_name = if platform.is_linux() { "Super" } else { "Win" }
+    let has_super = false
     let has_ctrl = false
     let has_alt = false
     let has_shift = false
     let rest: Vec<str> = []
     for part in shortcut_keycap_labels(label) {
         match part {
-            "⌃" | "Win" => { has_win = true }
+            "⌃" | "Win" | "Super" => { has_super = true }
             "⌘" | "Ctrl" => { has_ctrl = true }
             "⌥" | "Alt" => { has_alt = true }
             "⇧" | "Shift" => { has_shift = true }
             "✦" => {
-                has_win = true
+                has_super = true
                 has_ctrl = true
                 has_alt = true
             }
@@ -279,7 +294,7 @@ priv fn shortcut_text(platform: Platform, label: str) -> str {
         }
     }
     let parts: Vec<str> = []
-    if has_win { parts.push("Win") }
+    if has_super { parts.push(super_name) }
     if has_ctrl { parts.push("Ctrl") }
     if has_alt { parts.push("Alt") }
     if has_shift { parts.push("Shift") }

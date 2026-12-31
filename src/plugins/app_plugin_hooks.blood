@@ -128,11 +128,7 @@ priv fn plugin_hook_spawn(
         trigger: .Lifecycle,
         plugin: plugin.Info { slug: pack.slug.clone(), version: pack.version.clone() },
         selection: .None,
-        env: plugin.Env {
-            platform: plugin_abi_platform(st.platform),
-            theme: plugin_abi_theme(st),
-            reduced_motion: st.panel.reduced_motion,
-        },
+        env: plugin_abi_env(st),
         now_ms: turn.now_ms,
         mono_ms: turn.mono_ms,
         last_trap: .None,

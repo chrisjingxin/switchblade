@@ -66,7 +66,7 @@ priv struct ParentDirCache {
 priv fn idx_resolve_parent_cache(mut cache: ParentDirCache, parent: str, home: str) {
     if cache.parent != parent || cache.home != home {
         let disp = format_dir_display(parent, home)
-        let low = idx_lower(disp)
+        let low = idx_dir_lower(parent, disp)
         let (dm, dbi) = ascii_masks(low)
         cache.parent = parent.clone()
         cache.home = home.clone()
@@ -295,7 +295,7 @@ priv fn idx_scan_dir_files_only(
     let items: Vec<std.sys.DirEntry> = std.sys.Fs.list(cur_dir) ?? []
     if items.len() > 0 {
         let dir_disp = format_dir_display(cur_dir, home)
-        let dir_lower = idx_lower(dir_disp)
+        let dir_lower = idx_dir_lower(cur_dir, dir_disp)
         let (dir_mask, dir_bi) = ascii_masks(dir_lower)
         let dir_last: u8 = if dir_lower.len() > 0 { dir_lower.byte(dir_lower.len() - 1) } else { 0 }
         let dir_info = IndexDir { path: cur_dir.clone(), lower: dir_lower, disp: dir_disp }

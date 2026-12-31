@@ -15,5 +15,5 @@ pub fn custom_root_row_title(row: DisplayRow, lang: UiLang) -> str {
 
 /// Contact labels share "Home" with the Storage root label, so translate that one per view.
 pub fn custom_contact_field_label(label: str, lang: UiLang) -> str {
-    if lang == UiLang.ZhCN && label == "Home" { "家庭".clone() } else { label.clone() }
+    if lang == UiLang.ZhCN && label == "Home" { "家庭" } else { label.clone() }
 }

@@ -460,3 +460,63 @@ test "quicklinks_normalize_url prefixes bare host:port without breaking numeric 
         assert quicklink_validate(QuicklinkInput { keyword: "bad", name: "Bad", url: bad.clone(), symbol: "link", app: "" }) == QUICKLINK_INVALID_TARGET_ERR
     }
 }
+
+test "quicklinks_normalize_url prefixes bare hosts with named argument fields" {
+    for raw in [
+        "example.com/search?q={argument name=\"Term\"}",
+        "localhost:3000/items/{argument name=\"ID\"}",
+        "example.com/search?q={argument name=\"a://b\"}",
+        "example.com/search?q={query}",
+        "localhost:3000/items/{query}",
+    ] {
+        let (saved, err) = quicklinks_upsert([], "", QuicklinkInput { keyword: "zz", name: "Test", url: raw.clone(), symbol: "globe", app: "" })
+        assert err == "" && saved.len() == 1 && saved[0].url == "https://$raw"
+    }
+    let full = "https://example.com/search?q={argument name=\"Term\"}"
+    assert quicklinks_normalize_url(full) == full
+
+    // Spaces outside a field, unclosed fields, and scheme placeholders stay refused.
+    for bad in [
+        "example.com/search?q={argument name=\"Term\"} extra",
+        "example.com/search?q={argument name=\"Term\"",
+        "{argument name=\"s\"}://example.com",
+    ] {
+        assert quicklinks_normalize_url(bad) == bad
+        assert quicklink_validate(QuicklinkInput { keyword: "zz", name: "Bad", url: bad.clone(), symbol: "globe", app: "" }) == QUICKLINK_INVALID_TARGET_ERR
+    }
+}
+
+test "quicklinks_normalize_url prefixes bare hosts containing a URL in path, query, or fragment" {
+    for raw in [
+        "web.archive.org/web/https://example.com/",
+        "validator.w3.org/nu/?doc=https://{query}",
+        "example.com?url=https://other.example",
+        "example.com#https://other.example",
+        "localhost:3000/proxy/https://example.com",
+        "web.archive.org/web/https://{argument name=\"URL\"}",
+    ] {
+        let (saved, err) = quicklinks_upsert([], "", QuicklinkInput { keyword: "zz", name: "Test", url: raw.clone(), symbol: "globe", app: "" })
+        assert err == "" && saved.len() == 1 && saved[0].url == "https://$raw"
+    }
+    assert quicklink_host("web.archive.org/web/https://example.com/") == "web.archive.org"
+
+    // Explicit allowed schemes remain untouched.
+    for keep in ["obsidian://open", "obsidian://open?url=https://example.com", "https://web.archive.org/web/https://example.com/"] {
+        assert quicklinks_normalize_url(keep) == keep
+    }
+
+    // Blocked schemes, malformed leading schemes, and non-host prefixes stay refused.
+    for bad in [
+        "javascript://example.com/",
+        "file:///etc/passwd",
+        "data:text/plain,https://example.com",
+        "jnlp://example.com/app.jnlp",
+        "switchblade://open?url=https://example.com",
+        "123://example.com",
+        "://example.com",
+        "notahost/https://example.com",
+    ] {
+        assert quicklinks_normalize_url(bad) == bad
+        assert quicklink_validate(QuicklinkInput { keyword: "zz", name: "Bad", url: bad.clone(), symbol: "globe", app: "" }) == QUICKLINK_INVALID_TARGET_ERR
+    }
+}

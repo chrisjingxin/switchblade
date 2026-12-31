@@ -186,13 +186,13 @@ priv fn occ_handle_rest(mut s: OcNetState, infl: OcInflight, ev: HttpEvent, env:
         OcOpKind.PermLookup { sid, decision } => {
             let body = if ok { occ_body_str(ev) } else { "" }
             if oc_parse_first_perm(body) is .Some((pid, _)) {
-                let _ = occ_send(mut s, env, false, "POST", "/api/session/$sid/permission/$pid/reply", "{\"decision\":${jstr(decision)}}", 2500, 0, "application/json", OcOpKind.PermReply { sid: sid.clone() }, mut out)
+                let _ = occ_send(mut s, env, false, "POST", "/api/session/$sid/permission/$pid/reply", "{\"decision\":${jstr(decision)}}", 2500, 0, "application/json", OcOpKind.PermReply { sid: sid.clone(), perm_id: pid }, mut out)
             } else { occ_start_list(mut s, env, mut out) }
         }
-        OcOpKind.PermReply { sid } => if ok {
+        OcOpKind.PermReply { sid, perm_id } => if ok {
             let clean = oc_tsv_sanitize(sid, 127)
             if clean.len() > 0 {
-                occ_emit(mut s, mut out, 0, OcEvent.LiveStatus { live: OcLiveStatus { id: clean, status: OcStatus.Busy } })
+                occ_emit(mut s, mut out, 0, OcEvent.LiveStatus { live: OcLiveStatus { id: clean, status: OcStatus.Busy, perm_id: oc_tsv_sanitize(perm_id, 127) } })
             }
         } else if st == 404 { occ_start_list(mut s, env, mut out) }
         else if s.sse_dec.active_sid == sid {
@@ -539,7 +539,7 @@ priv fn oc_net_reply_permission(mut s: OcNetState, sid: str, req_id: str, decisi
     if req_id.len() == 0 {
         let _ = occ_send(mut s, env, false, "GET", "/api/session/$sid/permission", "", 1200, 0, "application/json", OcOpKind.PermLookup { sid: sid.clone(), decision: decision.clone() }, mut out)
     } else {
-        let _ = occ_send(mut s, env, false, "POST", "/api/session/$sid/permission/$req_id/reply", "{\"decision\":${jstr(decision)}}", 2500, 0, "application/json", OcOpKind.PermReply { sid: sid.clone() }, mut out)
+        let _ = occ_send(mut s, env, false, "POST", "/api/session/$sid/permission/$req_id/reply", "{\"decision\":${jstr(decision)}}", 2500, 0, "application/json", OcOpKind.PermReply { sid: sid.clone(), perm_id: req_id.clone() }, mut out)
     }
     out
 }

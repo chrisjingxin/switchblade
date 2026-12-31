@@ -322,6 +322,8 @@ static SocrCapStatus socr_capture_region_for(const char *png_path, const char *l
     return SOCR_ERR;
 }
 
+#include "os_linux_ocr.h"
+
 static void *screen_ocr_thread(void *arg) {
     uint64_t host = (uint64_t)(uintptr_t)arg;
     if (!os_lin_has_cmd("tesseract")) {
@@ -353,8 +355,11 @@ static void *screen_ocr_thread(void *arg) {
         return NULL;
     }
 
+    char lang_spec[OS_LIN_OCR_SPEC_CAP] = { 0 };
+    bool have_langs = os_lin_ocr_detect_langs(lang_spec, sizeof(lang_spec));
     char raw[30000] = { 0 };
-    char *tess_argv[] = { (char *)"tesseract", png_path, (char *)"stdout", NULL };
+    char *tess_argv[6] = { (char *)"tesseract", png_path, (char *)"stdout", NULL, NULL, NULL };
+    if (have_langs) { tess_argv[3] = (char *)"-l"; tess_argv[4] = lang_spec; }
     Gui2LinuxChildOpts tess_opts = { .timeout_ms = 10000, .merge_stderr = false, .drain_to_eof = true };
     int tess_code = 127;
     size_t n = gui2_linux_run_child(tess_argv, &tess_opts, raw, sizeof(raw), &tess_code);
@@ -666,7 +671,13 @@ static void *linux_ocr_thread(void *arg) {
     LinuxOcrJob *j = (LinuxOcrJob *)arg;
     char text[4096] = {0};
     if (os_lin_has_cmd("tesseract") && access(j->path, R_OK) == 0) {
-        char *argv[] = { (char *)"tesseract", j->path, (char *)"stdout", (char *)"--psm", (char *)"6", NULL };
+        char lang_spec[OS_LIN_OCR_SPEC_CAP] = { 0 };
+        bool have_langs = os_lin_ocr_detect_langs(lang_spec, sizeof(lang_spec));
+        char *argv[8] = { (char *)"tesseract", j->path, (char *)"stdout", NULL, NULL, NULL, NULL, NULL };
+        int ac = 3;
+        if (have_langs) { argv[ac++] = (char *)"-l"; argv[ac++] = lang_spec; }
+        argv[ac++] = (char *)"--psm";
+        argv[ac++] = (char *)"6";
         Gui2LinuxChildOpts opts = { .timeout_ms = 10000, .merge_stderr = false, .drain_to_eof = true };
         int code = 127;
         if (gui2_linux_run_child(argv, &opts, text, sizeof(text), &code) > 0 && code == 0) {

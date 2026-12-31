@@ -45,6 +45,32 @@ test "X11 snapshots sort displays, clip them to the work area and target the win
     assert t.frame.x == 100.0 && t.frame.w == 900.0
 }
 
+test "X11 per-monitor SCR visible rects keep a panel on a shorter display off the taller one (#1272)" {
+    let base = std.text.join([
+        "WINFRAME_LINUX_V1\nBACKEND\tx11\nSELF\t4242\nWORKAREA\t0\t0\t2560\t680\n",
+        "SCR\t0\t0\t1280\t720\t0\t0\t1280\t680\n",
+        "SCR\t1280\t0\t1280\t1024\t1280\t0\t1280\t1024\n",
+    ], "")
+    let left_g = lin_geom("${base}ACTIVE\t10\nWIN\t10\t100\t100\t200\t300\t300\t0\t0\tleftwin\n")
+    match win_plan_command(mut WindowLayoutState {}, WinCommand.Maximize, left_g, 0.0, 1) {
+        WinPlan.SetFrame { rect, .. } => assert rect.x == 0.0 && rect.y == 0.0 && rect.w == 1280.0 && rect.h == 680.0
+        _ => assert false
+    }
+    match win_plan_command(mut WindowLayoutState {}, WinCommand.BottomHalf, left_g, 0.0, 1) {
+        WinPlan.SetFrame { rect, .. } => assert rect.x == 0.0 && rect.y == 340.0 && rect.w == 1280.0 && rect.h == 340.0
+        _ => assert false
+    }
+    let right_g = lin_geom("${base}ACTIVE\t11\nWIN\t11\t101\t1500\t200\t300\t300\t0\t0\trightwin\n")
+    match win_plan_command(mut WindowLayoutState {}, WinCommand.Maximize, right_g, 0.0, 1) {
+        WinPlan.SetFrame { rect, .. } => assert rect.x == 1280.0 && rect.y == 0.0 && rect.w == 1280.0 && rect.h == 1024.0
+        _ => assert false
+    }
+    match win_plan_command(mut WindowLayoutState {}, WinCommand.BottomHalf, right_g, 0.0, 1) {
+        WinPlan.SetFrame { rect, .. } => assert rect.x == 1280.0 && rect.y == 512.0 && rect.w == 1280.0 && rect.h == 512.0
+        _ => assert false
+    }
+}
+
 test "X11 Left Half and Next Display plan against the work area of the target's display" {
     let g = lin_geom(lin_x11_fixture())
     let layout = WindowLayoutState {}

@@ -7,6 +7,7 @@
 #define _GNU_SOURCE
 #include "os_linux_internal.h"
 #include "os_linux_wm_hypr.h"
+#include "os_linux_wm_strut.h"
 #include <assert.h>
 #include <errno.h>
 #include <pthread.h>
@@ -683,12 +684,69 @@ static void test_x11_apply_syncs_before_disconnect(void) {
     unsetenv("DISPLAY");
 }
 
+static void test_x11_per_monitor_struts(void) {
+    // #1272: 1280x720 left monitor with a 40px bottom panel beside a 1280x1024 right monitor.
+    const int32_t left[4] = { 0, 0, 1280, 720 };
+    const int32_t right[4] = { 1280, 0, 1280, 1024 };
+    const OsLinX11Strut bot_left = { .v = { 0, 0, 0, 344, 0, 0, 0, 0, 0, 0, 0, 1279 } };
+    int32_t vl[4], vr[4];
+    os_lin_x11_apply_struts(left, 2560, 1024, &bot_left, 1u, vl);
+    os_lin_x11_apply_struts(right, 2560, 1024, &bot_left, 1u, vr);
+    assert(vl[0] == 0 && vl[1] == 0 && vl[2] == 1280 && vl[3] == 680);
+    assert(vr[0] == 1280 && vr[1] == 0 && vr[2] == 1280 && vr[3] == 1024);
+
+    // Equal-height monitors with a 40px bottom panel on the left only, plus a right-edge dock on the right.
+    const int32_t eq_l[4] = { 0, 0, 1280, 1024 };
+    const OsLinX11Strut two[2] = {
+        { .v = { 0, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 1279 } },
+        { .v = { 0, 48, 28, 0, 0, 0, 0, 1023, 1280, 2559, 0, 0 } },
+    };
+    os_lin_x11_apply_struts(eq_l, 2560, 1024, two, 2u, vl);
+    os_lin_x11_apply_struts(right, 2560, 1024, two, 2u, vr);
+    assert(vl[0] == 0 && vl[1] == 0 && vl[2] == 1280 && vl[3] == 984);
+    assert(vr[0] == 1280 && vr[1] == 28 && vr[2] == 1232 && vr[3] == 996);
+
+    // Bottom-aligned shorter monitor with a 40px top panel (top = 304 + 40 = 344).
+    const int32_t low_l[4] = { 0, 304, 1280, 720 };
+    const OsLinX11Strut top_low = { .v = { 0, 0, 344, 0, 0, 0, 0, 0, 0, 1279, 0, 0 } };
+    os_lin_x11_apply_struts(low_l, 2560, 1024, &top_low, 1u, vl);
+    os_lin_x11_apply_struts(right, 2560, 1024, &top_low, 1u, vr);
+    assert(vl[0] == 0 && vl[1] == 344 && vl[2] == 1280 && vl[3] == 680);
+    assert(vr[0] == 1280 && vr[1] == 0 && vr[2] == 1280 && vr[3] == 1024);
+
+    // Internal left strut on the right monitor (1280 + 40) trims only the right monitor.
+    const OsLinX11Strut inner = { .v = { 1320, 0, 0, 0, 0, 1023, 0, 0, 0, 0, 0, 0 } };
+    os_lin_x11_apply_struts(eq_l, 2560, 1024, &inner, 1u, vl);
+    os_lin_x11_apply_struts(right, 2560, 1024, &inner, 1u, vr);
+    assert(vl[0] == 0 && vl[2] == 1280);
+    assert(vr[0] == 1320 && vr[2] == 1240);
+
+    // Legacy 4-cardinal _NET_WM_STRUT expands across the whole root edge; all-zero is rejected.
+    OsLinX11Strut leg = { 0 };
+    const uint32_t z4[4] = { 0, 0, 0, 0 }, t4[4] = { 0, 0, 32, 0 };
+    assert(!os_lin_x11_strut_from_legacy(z4, 2560, 1024, &leg));
+    assert(os_lin_x11_strut_from_legacy(t4, 2560, 1024, &leg));
+    os_lin_x11_apply_struts(eq_l, 2560, 1024, &leg, 1u, vl);
+    assert(vl[1] == 32 && vl[3] == 992);
+
+    // Inverted spans, UINT32_MAX cardinals, and opposing struts that consume the monitor stay safe.
+    const OsLinX11Strut bad[2] = {
+        { .v = { 0, UINT32_MAX, 0, 40, 0, 0, 0, 1023, 0, 0, 500, 100 } },
+        { .v = { 800, 2000, 0, 0, 0, 1023, 0, 1023, 0, 0, 0, 0 } },
+    };
+    os_lin_x11_apply_struts(eq_l, 2560, 1024, bad, 1u, vl);
+    assert(vl[0] == 0 && vl[1] == 0 && vl[2] == 1280 && vl[3] == 1024);
+    os_lin_x11_apply_struts(eq_l, 2560, 1024, &bad[1], 1u, vl);
+    assert(vl[0] == 0 && vl[1] == 0 && vl[2] == 1280 && vl[3] == 1024);
+}
+
 int main(void) {
     test_reply_validation_unit();
     test_format_unit();
     test_legacy_and_lua_ipc();
     test_sway_ipc();
     test_x11_apply_syncs_before_disconnect();
+    test_x11_per_monitor_struts();
     printf("wm_linux_test: ok\n");
     return 0;
 }

@@ -74,7 +74,7 @@ pub enum OcOpKind {
     GradPatch { sid: str, title: str, dir: str },
     GradMove { sid: str, title: str, dir_base: str },
     PermLookup { sid: str, decision: str },
-    PermReply { sid: str },
+    PermReply { sid: str, perm_id: str },
 }
 
 pub enum OcDeferredOp {

@@ -276,4 +276,53 @@ static void test_finder_catalog(NSString *tmp_root) {
         if (pass == 0) SEC_CHECK(changedCount == 5u);
         else SEC_CHECK(changedCount == 0u);
     }
+
+    // #1285: localized app names from InfoPlist.loctable and <loc>.lproj/InfoPlist.strings
+    // are added to alternate names (with soft hyphens stripped) without picking unmatched locales.
+    NSString *locRoot = [tmp_root stringByAppendingPathComponent:@"LocalizedApps"];
+    NSString *calc = [locRoot stringByAppendingPathComponent:@"Calculator.app"];
+    NSString *calcRes = [calc stringByAppendingPathComponent:@"Contents/Resources"];
+    SEC_CHECK([fm createDirectoryAtPath:calcRes withIntermediateDirectories:YES attributes:nil error:nil]);
+    NSDictionary *calcInfo = @{@"CFBundleIdentifier": @"com.example.calc", @"CFBundleName": @"Calculator"};
+    NSDictionary *calcLt = @{
+        @"LocProvenance": @1,
+        @"de": @{@"CFBundleDisplayName": @"Rechner", @"CFBundleName": @"Rechner"},
+        @"fr": @{@"CFBundleDisplayName": @"Calculette"},
+    };
+    SEC_CHECK([calcLt writeToFile:[calcRes stringByAppendingPathComponent:@"InfoPlist.loctable"] atomically:YES]);
+    SEC_CHECK([sb_app_collect_alts(calc, calcInfo, @"Calculator", @[@"de-DE", @"en-US"])
+               isEqualToString:@"Rechner"]);
+    SEC_CHECK([sb_app_collect_alts(calc, calcInfo, @"Calculator", @[@"fr-FR"])
+               isEqualToString:@"Calculette"]);
+    SEC_CHECK([sb_app_collect_alts(calc, calcInfo, @"Calculator", @[@"en-US"])
+               isEqualToString:@""]);
+
+    // Soft hyphen (U+00AD) in localized names is stripped, and CFBundleAlternateNames stay intact.
+    NSString *prefs = [locRoot stringByAppendingPathComponent:@"System Settings.app"];
+    NSString *prefsRes = [prefs stringByAppendingPathComponent:@"Contents/Resources"];
+    SEC_CHECK([fm createDirectoryAtPath:prefsRes withIntermediateDirectories:YES attributes:nil error:nil]);
+    NSDictionary *prefsInfo = @{
+        @"CFBundleIdentifier": @"com.example.prefs",
+        @"CFBundleName": @"System Settings",
+        @"CFBundleAlternateNames": @[@"System Preferences", @"Settings"],
+    };
+    NSDictionary *prefsLt = @{@"de": @{@"CFBundleDisplayName": @"System\u00ADeinstellungen"}};
+    SEC_CHECK([prefsLt writeToFile:[prefsRes stringByAppendingPathComponent:@"InfoPlist.loctable"] atomically:YES]);
+    SEC_CHECK([sb_app_collect_alts(prefs, prefsInfo, @"System Settings", @[@"de"])
+               isEqualToString:@"Systemeinstellungen|System Preferences|Settings"]);
+
+    // Legacy <loc>.lproj/InfoPlist.strings fallback for apps without InfoPlist.loctable.
+    NSString *notes = [locRoot stringByAppendingPathComponent:@"Notes.app"];
+    NSString *notesDe = [notes stringByAppendingPathComponent:@"Contents/Resources/de.lproj"];
+    SEC_CHECK([fm createDirectoryAtPath:notesDe withIntermediateDirectories:YES attributes:nil error:nil]);
+    SEC_CHECK([@"\"CFBundleDisplayName\" = \"Notizen\";\n"
+               writeToFile:[notesDe stringByAppendingPathComponent:@"InfoPlist.strings"]
+                atomically:YES encoding:NSUTF8StringEncoding error:nil]);
+    NSDictionary *notesInfo = @{@"CFBundleIdentifier": @"com.example.notes", @"CFBundleName": @"Notes"};
+    SEC_CHECK([sb_app_collect_alts(notes, notesInfo, @"Notes", @[@"de-AT"]) isEqualToString:@"Notizen"]);
+    SEC_CHECK([sb_app_collect_alts(notes, notesInfo, @"Notes", @[@"ja-JP"]) isEqualToString:@""]);
+
+    // Preferred-language changes invalidate cached catalog fingerprints.
+    SEC_CHECK(sb_app_lang_fingerprint(@[@"de", @"en"]) != sb_app_lang_fingerprint(@[@"en", @"de"]));
+    SEC_CHECK(sb_app_lang_fingerprint(@[@"de"]) == sb_app_lang_fingerprint(@[@"de"]));
 }

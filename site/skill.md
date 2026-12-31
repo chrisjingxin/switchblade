@@ -87,7 +87,7 @@ Key settings (run `config list` for every key, type, default, allowed values, an
 - `appearance`, `accent`, `ui_scale`, `default_panel`, `default_currency`, `window_gaps`, `auto_updates`, `glass.preset` (macOS, Windows), `glass.backdrop` (Windows), `app_icon`, `app_icon_thread` (macOS, Windows).
 - `search.files`, `search.clipboard`, `search.hide_row_types`, `search.inline_autocomplete`, `search.fallbacks`.
 - `clipboard.enabled`, `clipboard.enter_action`, `clipboard.link_previews`, `clipboard.retention`, `clipboard.max_items`, `clipboard.max_bytes`, `clipboard.ignore_secrets`, `clipboard.ignored_apps`, `clipboard.ignored_patterns`.
-- `extensions.disabled`, `opencode.url`, `opencode.ai_model`, `opencode.password_set` (read-only), `labs.expand_motion`, `labs.gif_mode`.
+- `extensions.disabled`, `opencode.url`, `opencode.ai_model`, `opencode.password_set` (read-only), `labs.expand_motion`.
 
 `config reset --all` resets all settings (including `summon_hotkey` to `auto` and `hotkey_toggle_visibility` to `false`) while preserving pins, aliases, custom per-item hotkeys, hidden items, `launch_at_login`, and the stored OpenCode password. There is no `ctl` verb for aliases or custom per-item hotkeys; edit those in Settings or via `⌘K` on a row.
 

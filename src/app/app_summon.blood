@@ -43,9 +43,12 @@ priv fn app_summon(mut st: LauncherState, mut vs: LauncherViewState, host: HostH
         if resume is ViewMode.Tabs && st.is_live() {
             app_tabs_resume(mut st, host, now_epoch_s())
         }
+        app_clear_toast(mut st)
+        if resume is ViewMode.Scratchpad && !was_visible {
+            app_scratchpad_on_enter(mut st, now_ns)
+        }
         st.input.query_sel_all = !(resume is ViewMode.Scratchpad) && st.query.len() > 0
         app_sync_query_metrics(mut st, host)
-        app_clear_toast(mut st)
         if resume is ViewMode.Plugin { app_plugin_resume(mut st, host, now_ns) }
         st.dirty = true
     }
@@ -192,7 +195,7 @@ priv fn app_post_summon_refresh(mut st: LauncherState, mut vs: LauncherViewState
     app_reload_user_config(mut st, host)
     let theme_changed = st.panel.custom_theme != prev_theme
     if theme_changed {
-        host_sync_glass(host, st.panel.custom_theme.apply_glass(st.panel.glass), st.panel.glass_slots)
+        app_sync_glass(st, host)
     }
     app_reload_extensions(mut st, host)
     settings_restore_hotkey_selection(mut st, selected_key)

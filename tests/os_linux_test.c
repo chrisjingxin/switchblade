@@ -14,6 +14,7 @@
 #define _GNU_SOURCE
 #include "os_linux_internal.h"
 #include "os_linux_updater_internal.h"
+#include "os_linux_ocr.h"
 #include <assert.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -185,6 +186,16 @@ static void test_notify(const char *root) {
     read_file_str(logp, out, sizeof(out));
     CHECK(strstr(out, "/notify-send\n") != NULL);
     CHECK(strstr(out, "--app-name=Switchblade") != NULL);
+    unlink(logp);
+
+    // #1379: body escapes XML/Pango markup (&, <, >) while title stays plain text.
+    const char *mt = "AT&T <1>";
+    const char *mb = "fix <title> tag & check a<b and b>c";
+    CHECK(switchblade_mac_notify(1, (const uint8_t *)mt, strlen(mt), (const uint8_t *)mb, strlen(mb)) == 1u);
+    CHECK(wait_for_file(logp, 1000));
+    read_file_str(logp, out, sizeof(out));
+    CHECK(strstr(out, "\nAT&T <1>\n") != NULL);
+    CHECK(strstr(out, "\nfix &lt;title&gt; tag &amp; check a&lt;b and b&gt;c\n") != NULL);
     unlink(logp);
 
     // Headless declines.
@@ -494,6 +505,28 @@ static void test_screen_ocr(const char *root) {
     run_ocr(out, sizeof(out));
     CHECK(strncmp(out, "ERROR\t", 6) == 0 && strstr(out, "Tesseract") != NULL);
 
+    // #1377: installed Tesseract languages are passed via -l (skipping osd/equ/snum/_vert/script/*).
+    char spec[OS_LIN_OCR_SPEC_CAP];
+    const char *listing =
+        "List of available languages in \"/usr/share/tessdata/\" (8):\n"
+        "deu\neng\nequ\njpn\njpn_vert\nosd\nrus\nscript/Latin\nsnum\n";
+    CHECK(os_lin_ocr_build_lang_spec(listing, "ru_RU.UTF-8", spec, sizeof(spec)));
+    CHECK(strcmp(spec, "rus+eng+deu+jpn") == 0);
+    CHECK(os_lin_ocr_build_lang_spec("List:\nrus\n", "C", spec, sizeof(spec)));
+    CHECK(strcmp(spec, "rus") == 0);
+    CHECK(!os_lin_ocr_build_lang_spec("List:\nosd\nHello OCR\n", "en_US", spec, sizeof(spec)));
+    CHECK(os_lin_ocr_build_lang_spec("l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\neng\n", "C", spec, sizeof(spec)));
+    CHECK(strcmp(spec, "eng+l1+l2+l3+l4+l5+l6+l7") == 0);
+
+    setenv("LC_ALL", "ja_JP.UTF-8", 1);
+    write_script(bin, "tesseract",
+        "#!/bin/sh\n"
+        "if [ \"$1\" = \"--list-langs\" ]; then printf 'List:\neng\njpn\nosd\nrus\n'; exit 0; fi\n"
+        "printf 'LANG=%s:%s\\n' \"$3\" \"$4\"\n");
+    run_ocr(out, sizeof(out));
+    CHECK(strcmp(out, "OK\tLANG=-l:jpn+eng+rus") == 0);
+    unsetenv("LC_ALL");
+
     unsetenv("XDG_CURRENT_DESKTOP");
     printf("PASS test_screen_ocr\n");
 }
@@ -630,6 +663,26 @@ static void test_x11_live(void) {
     CHECK(switchblade_mac_clipboard_set_secret((const uint8_t *)pw2, strlen(pw2)) == 1u);
     pn = run_xclip_out("UTF8_STRING", buf, sizeof(buf));
     CHECK(pn == strlen(pw2) && memcmp(buf, pw2, pn) == 0);
+
+    // #1380: X11 Copy File offers text/uri-list, x-special/gnome-copied-files, and x-special/mate-copied-files.
+    char fdir[] = "/tmp/sb-x11-file-XXXXXX", fpath[256], want_uri[320], want_cp[320];
+    CHECK(mkdtemp(fdir) != NULL);
+    snprintf(fpath, sizeof(fpath), "%s/my report.pdf", fdir);
+    write_file(fpath, "data", 0600);
+    CHECK(switchblade_mac_write_clipboard_file(1, (const uint8_t *)fpath, strlen(fpath)) == 1u);
+    run_xclip_out("TARGETS", buf, sizeof(buf));
+    CHECK(strstr(buf, "text/uri-list") && strstr(buf, "x-special/gnome-copied-files") &&
+          strstr(buf, "x-special/mate-copied-files"));
+    snprintf(want_uri, sizeof(want_uri), "file://%s/my%%20report.pdf\r\n", fdir);
+    snprintf(want_cp, sizeof(want_cp), "copy\nfile://%s/my%%20report.pdf", fdir);
+    CHECK(run_xclip_out("text/uri-list", buf, sizeof(buf)) == strlen(want_uri) &&
+          memcmp(buf, want_uri, strlen(want_uri)) == 0);
+    CHECK(run_xclip_out("x-special/gnome-copied-files", buf, sizeof(buf)) == strlen(want_cp) &&
+          memcmp(buf, want_cp, strlen(want_cp)) == 0);
+    CHECK(run_xclip_out("x-special/mate-copied-files", buf, sizeof(buf)) == strlen(want_cp) &&
+          memcmp(buf, want_cp, strlen(want_cp)) == 0);
+    unlink(fpath);
+    rmdir(fdir);
 
     // #86: X11 _NET_ACTIVE_WINDOW -> WM_CLASS.
     int scr_num = 0;

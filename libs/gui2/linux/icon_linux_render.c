@@ -2,6 +2,7 @@
 #include "gui2_linux.h"
 #include "icon_linux_internal.h"
 #include "icon_linux_rsvg.h"
+#include "icon_linux_xpm.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -669,6 +670,7 @@ static cairo_surface_t *load_capped_png_surface(const char *path) {
 }
 
 bool sb_icon_try_draw_svg_or_png(cairo_t *cr, const char *path, uint32_t px_w, uint32_t px_h) {
+    if (!cr || !path || !path[0] || px_w == 0u || px_h == 0u) return false;
     char resolved[768];
     const char *use_path = path;
     if (gui2_linux_find_desktop_icon(path, resolved, sizeof(resolved))) use_path = resolved;
@@ -711,8 +713,11 @@ bool sb_icon_try_draw_svg_or_png(cairo_t *cr, const char *path, uint32_t px_w, u
         free(rgba);
         return ok;
     }
-    if (len > 4 && strcmp(use_path + len - 4, ".png") == 0) {
-        cairo_surface_t *img = load_capped_png_surface(use_path);
+    if (len > 4 && (strcmp(use_path + len - 4, ".png") == 0 ||
+                    strcmp(use_path + len - 4, ".xpm") == 0)) {
+        cairo_surface_t *img = (use_path[len - 3] == 'p')
+            ? load_capped_png_surface(use_path)
+            : sb_icon_load_xpm_surface(use_path);
         if (!img) return false;
         int iw = cairo_image_surface_get_width(img);
         int ih = cairo_image_surface_get_height(img);

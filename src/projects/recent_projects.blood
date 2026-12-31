@@ -65,11 +65,13 @@ priv fn project_make_entry(
 ) -> RecentProjectEntry {
     let name = quicklink_path_base_any(bm_trim_slashes(path, is_windows))
     let uri_key = "project:${editor.id}:${path}"
+    let name_lower = idx_lower(name)
+    let ws_mask = if name.len() == name_lower.len() { compute_word_starts(name) } else { compute_word_starts(name_lower) }
     RecentProjectEntry {
         editor_lower: std.text.ascii_lower_str(editor.name),
-        name_lower: std.text.lower(name),
-        path_lower: std.text.lower(path),
-        ws_mask: compute_word_starts(name),
+        name_lower,
+        path_lower: idx_lower(path),
+        ws_mask,
         editor_id: editor.id.clone(),
         editor_name: editor.name.clone(),
         editor_app_path: editor.app_path.clone(),
