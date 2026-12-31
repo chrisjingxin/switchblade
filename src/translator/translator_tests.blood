@@ -5,6 +5,7 @@ namespace switchblade
 
 pub layer TrFixedMeasure: TextMeasure {
     fn width_pt(text: str, size_x16: u64, weight: u64) -> f32 { text.char_count().to_f32() * 7.0 }
+    fn raw_width_pt(text: str, size_x16: u64, weight: u64) -> f32 { text.char_count().to_f32() * 7.0 }
 }
 
 test "the language list finds codes case-insensitively and keeps Detect Language first" {

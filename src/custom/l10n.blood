@@ -58,9 +58,12 @@ pub layer TextMeasure.ZhCN: TextMeasure needs { TextMeasure } {
     fn width_pt(text: str, size_x16: u64, weight: u64) -> f32 {
         if text.len() == 0 { return 0.0 }
         match l10n_ui_text_opt(text) {
-            .Some(disp) => TextMeasure.width_pt(disp, size_x16, weight)
-            .None => TextMeasure.width_pt(text, size_x16, weight)
+            .Some(disp) => TextMeasure.raw_width_pt(disp, size_x16, weight)
+            .None => TextMeasure.raw_width_pt(text, size_x16, weight)
         }
+    }
+    fn raw_width_pt(text: str, size_x16: u64, weight: u64) -> f32 {
+        TextMeasure.raw_width_pt(text, size_x16, weight)
     }
 }
 

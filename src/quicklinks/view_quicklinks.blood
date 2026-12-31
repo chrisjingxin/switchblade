@@ -96,7 +96,7 @@ priv fn view_emit_ql_detail(mut vs: LauncherViewState, link: Quicklink, choice: 
     let meta_y = card.y + card.h + 16.0
     let kind_label = if takes_q { "Search ({query})" } else if is_path { "File or folder" } else if quicklink_is_http_url(link.url) { "Direct URL" } else { "App link" }
     vm_emit_clip_meta_row(mut vs, meta_y, "Type", kind_label, full_clip)
-    vm_emit_clip_meta_row(mut vs, meta_y + 20.0, "Source", if quicklink_is_builtin(link.keyword_lower) { "Built-in" } else { "Custom" }, full_clip)
+    vm_emit_clip_meta_row(mut vs, meta_y + 20.0, "Link Source", if quicklink_is_builtin(link.keyword_lower) { "Built-in" } else { "Custom" }, full_clip)
     vm_emit_clip_meta_row(mut vs, meta_y + 40.0, "Trigger", trigger, full_clip)
     let opens_in = if !choice.is_default && choice.app_path.len() == 0 { "${choice.name} · Not installed" } else { choice.name.clone() }
     vm_emit_clip_meta_row(mut vs, meta_y + 60.0, "Opens In", view_fit_text(opens_in, SPLIT_DETAIL_W - 106.0, TYPE_MICRO, 0), full_clip)

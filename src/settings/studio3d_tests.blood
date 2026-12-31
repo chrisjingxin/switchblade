@@ -4,6 +4,7 @@ namespace switchblade
 
 pub layer Studio3DFixedMeasure: TextMeasure {
     fn width_pt(text: str, size_x16: u64, weight: u64) -> f32 { text.len().to_f32() * 6.5 }
+    fn raw_width_pt(text: str, size_x16: u64, weight: u64) -> f32 { text.len().to_f32() * 6.5 }
 }
 
 test "ViewMode.AppIcon renders finishes with 0 layout warnings and syncs finish and Thread" {

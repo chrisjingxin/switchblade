@@ -209,7 +209,7 @@ priv fn vm_emit_clip_preview_pane(mut vs: LauncherViewState, clip: ClipEntry, he
     } else {
         if clip.kind is ClipKind.Link {
             if clip.link_meta.domain.len() > 0 {
-                vm_emit_clip_meta_row(mut vs, next_y, "Host", clip.link_meta.domain, full_clip)
+                vm_emit_clip_meta_row(mut vs, next_y, "Domain", clip.link_meta.domain, full_clip)
                 next_y = next_y + 20.0
             }
         } else {

@@ -1,0 +1,19 @@
+/// Localized display titles for Root rows whose titles are UI templates (fallback rows and
+/// dynamic commands), while leaving app/file/user-authored titles raw.
+namespace switchblade
+
+pub fn custom_root_row_title(row: DisplayRow, lang: UiLang) -> str {
+    if lang == UiLang.En { return row.title.clone() }
+    let ui_title = match row.kind {
+        DisplayRowKind.Command => true,
+        DisplayRowKind.Dictionary => row.answer_from.len() == 0,
+        DisplayRowKind.Quicklink => row.uri_key.len() == 0,
+        _ => false,
+    }
+    if ui_title { l10n_ui_text(lang, row.title) } else { row.title.clone() }
+}
+
+/// Contact labels share "Home" with the Storage root label, so translate that one per view.
+pub fn custom_contact_field_label(label: str, lang: UiLang) -> str {
+    if lang == UiLang.ZhCN && label == "Home" { "家庭".clone() } else { label.clone() }
+}

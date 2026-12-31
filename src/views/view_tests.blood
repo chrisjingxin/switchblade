@@ -6,6 +6,7 @@ namespace switchblade
 /// Echoes the font size it is asked to measure at, in sixteenths of a point.
 pub layer SizeEchoMeasure: TextMeasure {
     fn width_pt(text: str, size_x16: u64, weight: u64) -> f32 { size_x16.to_f32() }
+    fn raw_width_pt(text: str, size_x16: u64, weight: u64) -> f32 { size_x16.to_f32() }
 }
 
 priv fn vt_rect(v: simd<f32, 4>) -> ui.Rect { uh_rect_from_simd(v) }

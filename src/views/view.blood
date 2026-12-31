@@ -237,7 +237,7 @@ priv fn root_row_title_limit(row: DisplayRow, alias: str, hide_row_types: bool, 
     // a tagged row ends at `badge.right()` before an 8 pt subtitle gap. `room` already drops the
     // trailing 8 pt (`ALIAS_GAP`) before `meta_l`.
     let sub_gap: f32 = if will_tag { 8.0 } else { 10.0 }
-    let sub_w = view_text_w(row.subtitle, TYPE_BODY, 0)
+    let sub_w = view_text_w_raw(row.subtitle, TYPE_BODY, 0)
     let sub_reserve = std.num.clamp(sub_w + 1.0, ROOT_SUBTITLE_MIN_W + 1.0, ROOT_SUBTITLE_RESERVE)
     let floor = std.num.min(ROOT_TITLE_MIN_LIMIT, title_room)
     std.num.max(title_room - sub_reserve - sub_gap, floor)
@@ -320,7 +320,8 @@ priv fn view_emit_root_row(
         (view_emit_answer_title(mut vs, row, ROOT_TEXT_X, PANEL_W - 130.0, line_y, is_sel, ov, list_clip) + 2.0, false)
     } else {
         let title_limit = root_row_title_limit(row, alias, hide_row_types, meta_l)
-        view_emit_alias_title_fit(mut vs, row.title, alias, row.hl_mask64, line_y, meta_l, title_limit, is_sel, layer, list_clip, ROOT_TEXT_X, root_row_middle_truncates(row))
+        let display_title = custom_root_row_title(row, vs.lang)
+        view_emit_alias_title_fit(mut vs, display_title, alias, row.hl_mask64, line_y, meta_l, title_limit, is_sel, layer, list_clip, ROOT_TEXT_X, root_row_middle_truncates(row))
     }
     if tagged { vs.alias_rows.push(row_idx) }
     let sub_dup = tagged && alias_badge_layout(alias, std.num.max(meta_l - ROOT_TEXT_X - ALIAS_GAP, 0.0)).0.contains(alias_normalize(row.subtitle))

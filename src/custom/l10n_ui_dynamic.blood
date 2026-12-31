@@ -113,6 +113,59 @@ priv fn l10n_ui_dynamic(raw: str) -> Option<str> {
     if l10n_strip_suffix(raw, " item") is .Some(n) {
         if l10n_is_digits(n) { return .Some("$n 项") }
     }
+    if raw == " item" || raw == " items" { return .Some(" 项") }
+    if raw == "1 character" { return .Some("1 个字符") }
+    if raw == "1 word" { return .Some("1 个词") }
+    if raw == "1 char" { return .Some("1 个字符") }
+    if raw == "1 line" { return .Some("1 行") }
+    if l10n_strip_suffix(raw, " characters") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个字符") }
+    }
+    if l10n_strip_suffix(raw, " words") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个词") }
+    }
+    if l10n_strip_suffix(raw, " chars") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个字符") }
+    }
+    if l10n_strip_suffix(raw, " lines") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 行") }
+    }
+    if l10n_strip_suffix(raw, " GB free") is .Some(n) {
+        if l10n_is_digits(n) || std.text.contains(n, ".") { return .Some("$n GB 可用") }
+    }
+    if l10n_strip_prefix(raw, "Ends ") is .Some(rest) {
+        if find_sub_from(rest, " · ", 0) is .Some(sep) {
+            return .Some("结束 ${rest[0..sep]} · ${rest[sep + 4..rest.len()]}")
+        }
+        return .Some("结束 $rest")
+    }
+    if l10n_strip_prefix(raw, "Finished · ") is .Some(rest) { return .Some("已完成 · $rest") }
+    if l10n_strip_prefix(raw, "Paused · ") is .Some(rest) { return .Some("已暂停 · $rest") }
+    if l10n_strip_suffix(raw, " done") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个已完成") }
+    }
+    if l10n_strip_suffix(raw, " active") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个进行中") }
+    }
+    if raw == "1 timer" { return .Some("1 个计时器") }
+    if l10n_strip_suffix(raw, " timers") is .Some(n) {
+        if l10n_is_digits(n) { return .Some("$n 个计时器") }
+    }
+    if l10n_strip_prefix(raw, "L ") is .Some(rest) {
+        if l10n_strip_suffix(rest, "%") is .Some(n) {
+            if l10n_is_digits(n) { return .Some("左 $n%") }
+        }
+    }
+    if l10n_strip_prefix(raw, "R ") is .Some(rest) {
+        if l10n_strip_suffix(rest, "%") is .Some(n) {
+            if l10n_is_digits(n) { return .Some("右 $n%") }
+        }
+    }
+    if l10n_strip_prefix(raw, "Case ") is .Some(rest) {
+        if l10n_strip_suffix(rest, "%") is .Some(n) {
+            if l10n_is_digits(n) { return .Some("充电盒 $n%") }
+        }
+    }
     if l10n_strip_suffix(raw, " files") is .Some(n) {
         if l10n_is_digits(n) { return .Some("$n 个文件") }
     }
@@ -219,6 +272,9 @@ priv fn l10n_ui_dynamic(raw: str) -> Option<str> {
                 return .Some("在 $who 中搜索 “$q”")
             }
         }
+    }
+    if l10n_strip_prefix(raw, "Define \"") is .Some(rest) {
+        if l10n_strip_suffix(rest, "\"") is .Some(q) { return .Some("查询释义 “$q”") }
     }
     if l10n_strip_prefix(raw, "Define ") is .Some(word) {
         return .Some("查询释义 $word")
@@ -396,6 +452,24 @@ priv fn l10n_ui_dynamic(raw: str) -> Option<str> {
     if l10n_strip_prefix(raw, "in ") is .Some(rest) {
         if l10n_strip_suffix(rest, " min") is .Some(n) {
             if l10n_is_digits(n) { return .Some("$n 分钟后") }
+        }
+    }
+    // Compound labels ("3 lines · 103 chars", "68.0 GB free · Scanned just now").
+    if find_sub_from(raw, " · ", 0) is .Some(sep) {
+        let left = raw[0..sep]
+        let right = raw[sep + 4..raw.len()]
+        let lt = l10n_ui_text_opt(left)
+        let rt = l10n_ui_text_opt(right)
+        if lt is .Some || rt is .Some {
+            let l = lt ?? left.clone()
+            let r = rt ?? right.clone()
+            return .Some("$l · $r")
+        }
+    }
+    if l10n_strip_prefix(raw, "·  ") is .Some(rest) {
+        match l10n_ui_text_opt(rest) {
+            .Some(t) => return .Some("·  $t"),
+            .None => (),
         }
     }
     .None

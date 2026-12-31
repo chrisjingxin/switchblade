@@ -6,10 +6,34 @@ test "Root fallback titles and Chinese search terms localize cleanly" {
     assert l10n_ui_text(UiLang.ZhCN, "Search Files for \"wid\"") == "在文件中搜索 “wid”"
     assert l10n_ui_text(UiLang.ZhCN, "Search Google for \"天气\"") == "在 Google 中搜索 “天气”"
     assert l10n_ui_text(UiLang.ZhCN, "Ask AI \"wid\"") == "询问 AI “wid”"
+    assert l10n_ui_text(UiLang.ZhCN, "Define \"wid\"") == "查询释义 “wid”"
     assert custom_zh_query_translate("火") == .Some("fire")
     assert custom_zh_query_translate("开心 笑") == .Some("happy smile")
     assert custom_zh_query_translate("fire") is .None
     assert custom_zh_query_translate("🔥") is .None
+}
+
+test "Root rows, mode details, and count captions localize without touching user titles" {
+    let fb = DisplayRow { kind: DisplayRowKind.Command, title: "Search Files for \"wid\"", subtitle: "Files", kind_label: "Search Files", copy_text: "wid", files_query: "wid" }
+    assert custom_root_row_title(fb, UiLang.ZhCN) == "在文件中搜索 “wid”"
+    let ql = DisplayRow { kind: DisplayRowKind.Quicklink, title: "Search Google for \"wid\"", subtitle: "Google", kind_label: "Search Web", copy_text: "", url: "https://www.google.com/search?q=wid" }
+    assert custom_root_row_title(ql, UiLang.ZhCN) == "在 Google 中搜索 “wid”"
+    let app = DisplayRow { kind: DisplayRowKind.App, title: "WeChat", subtitle: "", kind_label: "Application", copy_text: "" }
+    assert custom_root_row_title(app, UiLang.ZhCN) == "WeChat"
+    assert l10n_ui_text(UiLang.ZhCN, "Links") == "链接"
+    assert l10n_ui_text(UiLang.ZhCN, "Images") == "图片"
+    assert l10n_ui_text(UiLang.ZhCN, "Code · Rich Text") == "代码 · 富文本"
+    assert l10n_ui_text(UiLang.ZhCN, "3 lines · 103 chars") == "3 行 · 103 个字符"
+    assert l10n_ui_text(UiLang.ZhCN, "97 characters · 19 words") == "97 个字符 · 19 个词"
+    assert l10n_ui_text(UiLang.ZhCN, "L 82% · R 79% · Case 65%") == "左 82% · 右 79% · 充电盒 65%"
+    assert l10n_ui_text(UiLang.ZhCN, "Ends 3:52 PM · 12m") == "结束 3:52 PM · 12m"
+    assert l10n_ui_text(UiLang.ZhCN, "1 done · 3 active") == "1 个已完成 · 3 个进行中"
+    assert l10n_ui_text(UiLang.ZhCN, "68.0 GB free · Scanned just now") == "68.0 GB 可用 · 刚刚扫描"
+    assert l10n_ui_text(UiLang.ZhCN, "·  Combo") == "·  组合"
+    assert l10n_ui_text(UiLang.ZhCN, "Sort by Memory") == "按内存排序"
+    assert l10n_ui_text(UiLang.ZhCN, " items") == " 项"
+    assert custom_contact_field_label("Home", UiLang.ZhCN) == "家庭"
+    assert custom_contact_field_label("Home", UiLang.En) == "Home"
 }
 
 test "builtin quicklinks accept Chinese and pinyin aliases in prefix, Root search, and Quicklinks view" {
@@ -91,4 +115,41 @@ test "localized commands and panes keep strong English title search for short pr
         if r.uri_key == "pane:battery" { break true }
     } else { false }
     assert got_bat
+}
+
+
+test "ZhCN text measurement leaves highlighted raw title spans untranslated" {
+    provide { TextMeasure.Fixed } {
+        provide { TextMeasure.ZhCN } {
+            let st = test_launcher(ViewMode.Root, true)
+            st.query = "open"
+            st.rows = [DisplayRow {
+                kind: DisplayRowKind.App,
+                title: "OpenCode",
+                subtitle: "",
+                kind_label: "Application",
+                copy_text: "/Applications/OpenCode.app",
+                uri_key: "app:/Applications/OpenCode.app",
+                hl_mask64: 15,
+            }]
+            let vs = LauncherViewState.new()
+            LauncherViewState.settle_motion(mut vs)
+            render_launcher(mut vs, st, FrameOptions { mode: ViewMode.Root, headless: true, hide_row_types: true }, 1764590400, 1_000_000_000)
+            let txt = bytes_into_str(vs.text)
+            let checked: u64 = 0
+            for i: u64 in 0..vs.buffers.runs.len() {
+                let t = vs.buffers.runs[i]
+                let lo = t.byte_off.to_u64()
+                let s = txt[lo..(lo + t.byte_len.to_u64())]
+                if s == "Open" || s == "Code" {
+                    let r = std.simd.f32x4.to_array(t.rect)
+                    if r[1] > 80.0 && r[1] < 120.0 {
+                        assert r[2] == view_text_w_raw(s, TYPE_ROW, 0) + 1.0
+                        checked = checked + 1
+                    }
+                }
+            }
+            assert checked >= 2u64
+        }
+    }
 }

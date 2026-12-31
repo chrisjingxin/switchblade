@@ -114,6 +114,9 @@ test "TextMeasure.ZhCN measures translated Chinese text instead of English" {
             let zh_w = view_text_w("Actions", TYPE_UI, 1)
             // "Actions" = 7 bytes * 7.0 = 49.0; "操作" = 6 bytes * 7.0 = 42.0
             assert raw_w == 49.0 && zh_w == 42.0
+            // Raw measurement must not translate app/user text that happens to equal a UI key.
+            assert view_text_w("Open", TYPE_UI, 1) == 42.0
+            assert view_text_w_raw("Open", TYPE_UI, 1) == 28.0
         }
     }
 }

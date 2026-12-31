@@ -140,17 +140,25 @@ pub struct FrameOptions {
 /// (0 regular, 1 medium). Views measure through this, so they render without a window host.
 pub service TextMeasure {
     fn width_pt(text: str, size_x16: u64, weight: u64) -> f32
+    fn raw_width_pt(text: str, size_x16: u64, weight: u64) -> f32
 }
 
 /// Seven points a byte at any size: deterministic widths with no window host or CoreText.
 pub layer TextMeasure.Fixed: TextMeasure {
     fn width_pt(text: str, size_x16: u64, weight: u64) -> f32 { text.len().to_f32() * 7.0 }
+    fn raw_width_pt(text: str, size_x16: u64, weight: u64) -> f32 { text.len().to_f32() * 7.0 }
 }
 
 /// Text width in points at font size `size_pt`: views measure with the size they draw at, so the two
 /// never drift apart.
 pub fn view_text_w(txt: str, size_pt: f32, weight: u64) -> f32 needs { TextMeasure } {
     TextMeasure.width_pt(txt, (size_pt * 16.0).round().to_u64(), weight)
+}
+
+/// Raw text width in points: never runs the UI translation layer on `txt`. Use for app names,
+/// file names, subtitles, and already-localized display titles.
+pub fn view_text_w_raw(txt: str, size_pt: f32, weight: u64) -> f32 needs { TextMeasure } {
+    TextMeasure.raw_width_pt(txt, (size_pt * 16.0).round().to_u64(), weight)
 }
 
 /// True when (`px`, `py`) is inside `r` grown by a forgiving margin of `pad` points: every click

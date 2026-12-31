@@ -69,7 +69,7 @@ priv fn contacts_emit_detail(mut vs: LauncherViewState, c: ContactEntry, full_cl
         if hidden > 0 || mut_y + 15.0 > line_limit {
             hidden = hidden + 1
         } else {
-            view_ink_text(mut vs, ui.Rect { x: lx, y: mut_y, w, h: 15.0 }, full_clip, contact_field_label(em.label, "Email"), TYPE_MICRO, 1, 0, Ink.Faint, State.Rest)
+            view_ink_text(mut vs, ui.Rect { x: lx, y: mut_y, w, h: 15.0 }, full_clip, custom_contact_field_label(contact_field_label(em.label, "Email"), vs.lang), TYPE_MICRO, 1, 0, Ink.Faint, State.Rest)
             view_ink_text(mut vs, ui.Rect { x: lx, y: mut_y + 15.0, w, h: 17.0 }, full_clip, em.value, TYPE_UI, 0, 0, Ink.Text, State.Rest)
             mut_y = mut_y + 33.0
         }
@@ -78,7 +78,7 @@ priv fn contacts_emit_detail(mut vs: LauncherViewState, c: ContactEntry, full_cl
         if hidden > 0 || mut_y + 15.0 > line_limit {
             hidden = hidden + 1
         } else {
-            view_ink_text(mut vs, ui.Rect { x: lx, y: mut_y, w, h: 15.0 }, full_clip, contact_field_label(ph.label, "Phone"), TYPE_MICRO, 1, 0, Ink.Faint, State.Rest)
+            view_ink_text(mut vs, ui.Rect { x: lx, y: mut_y, w, h: 15.0 }, full_clip, custom_contact_field_label(contact_field_label(ph.label, "Phone"), vs.lang), TYPE_MICRO, 1, 0, Ink.Faint, State.Rest)
             view_ink_text(mut vs, ui.Rect { x: lx, y: mut_y + 15.0, w, h: 17.0 }, full_clip, ph.value, TYPE_UI, 0, 0, Ink.Text, State.Rest)
             mut_y = mut_y + 33.0
         }
@@ -87,7 +87,7 @@ priv fn contacts_emit_detail(mut vs: LauncherViewState, c: ContactEntry, full_cl
         if hidden > 0 || mut_y + 15.0 > line_limit {
             hidden = hidden + 1
         } else {
-            view_ink_text(mut vs, ui.Rect { x: lx, y: mut_y, w, h: 15.0 }, full_clip, contact_field_label(ad.label, "Address"), TYPE_MICRO, 1, 0, Ink.Faint, State.Rest)
+            view_ink_text(mut vs, ui.Rect { x: lx, y: mut_y, w, h: 15.0 }, full_clip, custom_contact_field_label(contact_field_label(ad.label, "Address"), vs.lang), TYPE_MICRO, 1, 0, Ink.Faint, State.Rest)
             mut_y = mut_y + 15.0
             for line in std.text.split(ad.value, "\n") {
                 if hidden > 0 || mut_y > line_limit {

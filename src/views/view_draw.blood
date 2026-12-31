@@ -290,7 +290,9 @@ priv fn view_ink_text_hl(
         while from < txt.len() {
             let (to, lit) = hl_next_span(txt, from, hl_mask)
             if to <= from { break () }
-            let seg_w: f32 = view_text_w(txt[from..to], size, weight.to_u64())
+            // `txt` is already display-ready; never translate match spans before measuring them.
+            // A span like "Open" or "Code" must keep its raw app-title glyph width.
+            let seg_w: f32 = view_text_w_raw(txt[from..to], size, weight.to_u64())
             let r8: u8 = if lit { hi.r8() } else { base.r8() }
             let g8: u8 = if lit { hi.g8() } else { base.g8() }
             let b8: u8 = if lit { hi.b8() } else { base.b8() }
