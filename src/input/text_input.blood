@@ -99,7 +99,7 @@ priv fn ti_spans_all(n: u64, c: u64, a: u64) -> bool {
 }
 
 /// Search-field font size in sixteenths of a point (`TYPE_SEARCH * 16`).
-priv const QUERY_SIZE_X16: u64 = 296
+priv const QUERY_SIZE_X16: u64 = 328
 
 /// Replace the selection with `text` (control characters stripped), capped so the result stays at
 /// or below `max` bytes on a UTF-8 boundary without cutting existing text outside the selection.

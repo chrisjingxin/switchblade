@@ -8,6 +8,7 @@ pub struct Palette {
     pub mode: Theme
     pub accent: AccentPreset = AccentPreset.Sapphire
     pub graphite: bool = false
+    pub native_glass: bool = false
     pub custom: CustomTheme = CustomTheme {}
 }
 
@@ -23,7 +24,12 @@ pub fn Palette.surface(p: Palette, s: Surface, st: State) -> ui.Color {
 
 @budget(max_heap_allocs: 0)
 pub fn Palette.ink_row(p: Palette, i: Ink, st: State) -> ColorRow {
-    p.custom.ink_row(i, st, p.mode.accent_ink_row(p.accent, i, st))
+    let base = p.custom.ink_row(i, st, p.mode.accent_ink_row(p.accent, i, st))
+    if p.native_glass && !p.graphite && !p.custom.has_colors() {
+        custom_native_glass_ink_row(p.mode, i, base)
+    } else {
+        base
+    }
 }
 
 @budget(max_heap_allocs: 0)

@@ -374,6 +374,7 @@ priv fn app_effective_palette(st: LauncherState) -> Palette {
     Palette {
         mode: st.panel.custom_theme.resolve_mode(eff_glass),
         accent: st.overrides.accent,
+        native_glass: custom_is_pure_native_glass(eff_glass),
         custom: st.panel.custom_theme,
     }
 }

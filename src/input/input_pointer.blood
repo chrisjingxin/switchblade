@@ -544,7 +544,7 @@ priv fn app_sync_glass(st: LauncherState, host: HostHandle) needs { Panel } {
 }
 
 priv fn app_apply_glass_preset(mut st: LauncherState, host: HostHandle, g: GlassConfig) needs { AppServices } {
-    st.panel.glass = g
+    st.panel.glass = custom_adapt_native_glass(g, st.panel.glass_slots.theme)
     let _ = save_glass_config(st.home, st.panel.glass_slots, st.panel.glass)
     app_sync_glass(st, host)
     app_clear_toast(mut st)
@@ -558,7 +558,7 @@ priv fn app_sync_appearance(mut st: LauncherState, host: HostHandle) needs { Pan
     let theme = st.overrides.appearance.theme(st.panel.system_dark)
     if st.panel.glass_slots.theme == theme { return () }
     st.panel.glass_slots.theme = theme
-    st.panel.glass = glass_refresh_builtin(st.panel.glass, theme)
+    st.panel.glass = custom_adapt_native_glass(glass_refresh_builtin(st.panel.glass, theme), theme)
     app_sync_glass(st, host)
     st.dirty = true
 }

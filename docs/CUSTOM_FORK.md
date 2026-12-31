@@ -74,6 +74,7 @@ git push origin custom
 | Liquid Glass 多色分层图标 | `libs/ui/mac/custom_color_icons_mac.h`、`src/custom/icon_tiles*.blood` | `libs/ui/` 新增 `ICON_HIERARCHICAL` / `ICON_RICH_COLOR` 与 `metal_mac.m` 分支；`view_components`、`view_settings`、`view_modes`、`view_hyperkey`、`view_row_icons`、`view_widget_strip` 薄钩子 | 上游提供官方彩色/多色 Liquid Glass 图标后，移除对应渲染分支、`custom_color_icons_mac.h` 与 `src/custom/icon_tiles*.blood` |
 | Fork 规范与常驻 App 安装脚本 | `docs/CUSTOM_FORK.md`、`scripts/custom-install-app.sh` | `AGENTS.md` 底部 `Fork Conventions` 短指针 | 长期保留 |
 | Root 搜索框 Tab 补全顶部建议 | `src/custom/tab_complete.blood` | `app_chat.blood` 的 `RootTabTarget.Complete`、`input_keys.blood` 的 Tab 处理、`view.blood` 的底部提示 | 上游将行内幽灵补全接到 Tab 后删除 |
+| 纯净原生 Liquid Glass 通道与高对比文字补偿 | `libs/ui/mac/custom_glass_mac.h`、`src/custom/native_glass_ink.blood` | `shell_mac.m` 保留连续圆角裁剪、切换 `Aqua`/`DarkAqua`、同步 `glass_view.frame`，并在 `blood_ui_set_visible` 显示时校验 `backingScaleFactor`（避免 1x/2x 切屏缩放滞后）；`metal_mac.m` 全局关闭 CoreGraphics Font Smoothing（避免与 Metal sRGB 覆盖率叠加导致字重过粗），并在 1x 非 Retina 屏（`scale < 1.5`）启用整像素对齐与 1:1 drawable 像素视口；`view_draw.blood` 跳过 Metal 底板并传递 `RUN_ON_LIGHT`/`RUN_ON_DARK`；`palette.blood` / `custom_theme.blood` 适度增强 `Title`/`Text`/`Quiet`/`Faint` 对比度；`boot.blood` / `input_pointer.blood` 自动跟随深浅主题 | 上游默认采用纯净原生 `NSGlassEffectView`、1x 屏整像素对齐与玻璃文字极性/对比度后删除 `custom_glass_mac.h`、`native_glass_ink.blood` 与薄钩子 |
 
 ## 6. macOS 正式常驻 App 安装与长期使用规范
 

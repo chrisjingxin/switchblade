@@ -37,6 +37,7 @@
 #include <unistd.h>
 #include "ui_abi.h"
 #include "shortcut_mac.h"
+#include "custom_glass_mac.h"
 #include "../ui_ime.h"
 
 #define INBOX_CAP 256
@@ -729,6 +730,7 @@ static void apply_glass_to_root(MacShell *s, NSView *root) {
     }
     if (s->vibrancy) s->vibrancy.hidden = want || s->side_w <= 0.0f;
     if (s->content_bg) s->content_bg.hidden = want;
+    custom_apply_pure_native_glass(root, s->glass_view, s->glass_native, want_glass, want_frost, gop, is_light);
     if (s->is_panel || ap_changed) [s->window invalidateShadow];
 }
 
@@ -2312,6 +2314,12 @@ uint64_t blood_ui_set_visible(uint64_t host, uint64_t visible) {
         if (visible) {
             install_global_mouse_mon(s);
             [s->frost_view applyBlurRadius];
+            float bs = (float)s->window.backingScaleFactor;
+            if (bs >= 1.0f && fabsf(bs - s->scale) > 0.001f) {
+                s->scale = bs; s->sync_next_present = true; sync_metal_scale(s);
+                inbox_push(s, (HostEvent){ .kind = 1u, .mods = 0, .a = 0, .b = 0, .t_ns = shell_now_ns(s) });
+                post_wakeup_event();
+            }
         }
         if (visible && !was_visible && s->icon_ready_while_hidden) {
             s->icon_ready_while_hidden = false;

@@ -206,7 +206,7 @@ priv fn view_ink_text_raw(
 ) {
     let (r, g, b, a) = vs.th.glyph_rgba(ink, st)
     let (off, len) = view_push_text(mut vs.text, txt)
-    encode_text_run(mut vs.buffers, rect, clip, off, len, size, weight, align, r, g, b, view_fade_a8(a, vs.fade))
+    encode_text_run(mut vs.buffers, rect, clip, off, len, size, weight, align | custom_native_glass_run_pol(vs.th, ink), r, g, b, view_fade_a8(a, vs.fade))
 }
 
 /// Emit text colored strictly by a semantic (Ink, State) token from the active theme,
@@ -299,7 +299,7 @@ priv fn view_ink_text_hl(
             let a8: u8 = if lit { view_fade_a8(hi.a8(), vs.fade) } else { view_fade_a8(base.a8(), vs.fade) }
             encode_text_run(
                 mut vs.buffers, ui.Rect { x, y: rect.y, w: seg_w + 1.0, h: rect.h },
-                clip, off + from.to_u32(), (to - from).to_u32(), size, weight, align & RUN_OV, r8, g8, b8, a8,
+                clip, off + from.to_u32(), (to - from).to_u32(), size, weight, (align & RUN_OV) | custom_native_glass_run_pol(vs.th, if lit { hl_ink } else { base_ink }), r8, g8, b8, a8,
             )
             x = x + seg_w
             from = to
@@ -345,6 +345,9 @@ priv fn view_emit_icon(
 @budget(max_heap_allocs: 0)
 pub fn view_emit_glass_card(mut vs: LauncherViewState, glass: GlassConfig, backed: bool, radius: f32, full_clip: ui.Rect) {
     let rect = ui.Rect { x: 0.0, y: 0.0, w: PANEL_W, h: full_clip.h }
+    if !backed && custom_is_pure_native_glass(glass) {
+        return ()
+    }
     if backed {
         let s = vs.th.surface(Surface.Raised, State.Rest)
         let back = if vs.th.custom.get(ThemeSlot.Surface) is .Some {

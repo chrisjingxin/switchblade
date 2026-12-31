@@ -26,6 +26,7 @@
 #include "../switchblade_mark.h"
 #include "../switchblade_icons.h"
 #include "custom_color_icons_mac.h"
+#include "custom_glass_mac.h"
 #include <objc/runtime.h>
 #include <os/lock.h>
 #include <pthread.h>
@@ -1614,11 +1615,7 @@ miss:;
     if (!scratch || scratch_stride < (size_t)gw) goto fallback;
     for (int y = 0; y < gh; y++) memset(scratch + (size_t)y * scratch_stride, 0, (size_t)gw);
     CGContextSaveGState(ctx);
-    CGContextSetAllowsAntialiasing(ctx, true);
-    CGContextSetShouldAntialias(ctx, true);
-    CGContextSetAllowsFontSmoothing(ctx, false);
-    CGContextSetShouldSubpixelPositionFonts(ctx, true);
-    CGContextSetAllowsFontSubpixelPositioning(ctx, true);
+    custom_configure_glyph_ctx(ctx, m->headless, sc);
     CGContextSetGrayFillColor(ctx, 1.0, 1.0);
     // The persistent bitmap can be taller than this glyph. Translate the glyph into its top
     // gh rows so packed rows match the old per-glyph context bit-for-bit.
@@ -1707,7 +1704,7 @@ static bool emit_ct_line_glyphs(
         // No run font and no fallback face: nothing can be measured or rasterized for this run.
         if (!rf) continue;
         uint32_t font_id = font_id_for_ctfont(m, rf);
-        bool single_bin = CTFontGetSize(rf) * sc > GLYPH_SINGLE_BIN_PX;
+        bool single_bin = custom_glyph_snap_integer(m->headless, sc) || (CTFontGetSize(rf) * sc > GLYPH_SINGLE_BIN_PX);
 
         // Long runs use the same fixed scratch as short labels. Count actual
         // rasterized glyphs, not UTF-8 bytes, when growing the destination.
@@ -4237,7 +4234,11 @@ uint64_t ui_metal_render_frame(
             }
         }
 
-        FrameUniforms u = { { (float)m->width_pt, (float)m->height_pt }, m->scale, m->frame_ix++ };
+        float vp_w = (float)m->width_pt, vp_h = (float)m->height_pt;
+        if (!use_offscreen && target_tex) {
+            custom_exact_pixel_viewport(m->headless, m->scale, m->width_pt, m->height_pt, target_tex.width, target_tex.height, &vp_w, &vp_h);
+        }
+        FrameUniforms u = { { vp_w, vp_h }, m->scale, m->frame_ix++ };
 
         id<MTLCommandBuffer> cb = [m->queue commandBuffer];
         if (!cb) {

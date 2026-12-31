@@ -250,6 +250,7 @@ pub fn app_boot(host: HostHandle, args: Vec<str>, options: CliOptions, reuse_hos
     let system_dark = offscreen || host_system_is_dark()
     glass_slots.theme = overrides.appearance.theme(system_dark)
     let glass = load_glass_config(home, options.glass_preset, mut glass_slots, offscreen)
+    if !offscreen { glass = custom_adapt_native_glass(glass, glass_slots.theme) }
     if glass_slots.config_read_failed {
         app_log(mut boot_logs, "switchblade: could not read glass.tsv; leaving file untouched")
     }

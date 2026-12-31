@@ -1,0 +1,67 @@
+/// Fork-isolated high-contrast ink ramp and backdrop polarity flags for pure native
+/// `NSGlassEffectView` Liquid Glass mode. Leaves built-in presets, `theme.blood`, `--demo`,
+/// and upstream tests untouched.
+namespace switchblade
+
+/// True when `g` uses the pure native `NSGlassEffectView` path (no `UiFrostView` blur,
+/// no Metal fill veil, rim, glow, or wash).
+@budget(max_heap_allocs: 0)
+priv fn custom_is_pure_native_glass(g: GlassConfig) -> bool {
+    g.glass_opacity >= 0.55 && g.backdrop_frost <= 0.002 && g.fill_alpha <= 0.002 && g.rim_alpha <= 0.002 && g.edge_glow <= 0.002 && g.inner_wash <= 0.002
+}
+
+/// Stronger neutral ink hierarchy over translucent native Liquid Glass, especially for
+/// trailing annotations and secondary metadata (`Ink.Quiet` / `Ink.Faint`).
+@budget(max_heap_allocs: 0)
+priv fn custom_native_glass_ink_row(mode: Theme, i: Ink, base: ColorRow) -> ColorRow {
+    let rgb = match mode {
+        Theme.Light => match i {
+            Ink.Title => ThemeRgba { r: 18, g: 22, b: 27 }
+            Ink.Text => ThemeRgba { r: 24, g: 29, b: 36 }
+            Ink.Quiet => ThemeRgba { r: 56, g: 64, b: 74 }
+            Ink.Faint => ThemeRgba { r: 76, g: 84, b: 96 }
+            _ => return base
+        }
+        Theme.Dark => match i {
+            Ink.Title => ThemeRgba { r: 242, g: 245, b: 249 }
+            Ink.Text => ThemeRgba { r: 230, g: 235, b: 242 }
+            Ink.Quiet => ThemeRgba { r: 188, g: 196, b: 208 }
+            Ink.Faint => ThemeRgba { r: 152, g: 162, b: 176 }
+            _ => return base
+        }
+    }
+    theme_color_row(rgb, base.a, base)
+}
+
+/// Explicit backdrop polarity bit for Metal `glyph_fs` (`txb_text_coverage`) so Retina stem
+/// weights match the active Light or Dark native glass instead of thinning mid-tone inks.
+@budget(max_heap_allocs: 0)
+priv fn custom_native_glass_run_pol(th: Palette, ink: Ink) -> u8 {
+    if !th.native_glass || th.graphite || (ink is Ink.OnAccent) { return 0u8 }
+    if th.mode == Theme.Light { ui.RUN_ON_LIGHT } else { ui.RUN_ON_DARK }
+}
+
+/// Adapt a pure native `NSGlassEffectView` config to follow the active appearance (`theme`),
+/// flipping its neutral tint base (`fill_r/g/b`), shadow, and selection pill between Light and
+/// Dark while keeping `glass_opacity`, `native_style`, and `native_tint` intact.
+@budget(max_heap_allocs: 0)
+priv fn custom_adapt_native_glass(g: GlassConfig, theme: Theme) -> GlassConfig {
+    if !custom_is_pure_native_glass(g) || glass_theme(g) == theme { return g }
+    let out = g
+    if theme == Theme.Dark {
+        out.fill_r = 16
+        out.fill_g = 18
+        out.fill_b = 24
+        out.shadow_opacity = 0.56
+        out.pill_fill = 0.026
+        out.pill_rim = 0.020
+    } else {
+        out.fill_r = 248
+        out.fill_g = 250
+        out.fill_b = 255
+        out.shadow_opacity = 0.38
+        out.pill_fill = 0.022
+        out.pill_rim = 0.018
+    }
+    out
+}

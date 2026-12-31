@@ -145,7 +145,7 @@ priv fn weight_is_serif(weight: u8) -> bool {
     weight == WEIGHT_SERIF || weight == WEIGHT_SERIF_BOLD || weight == WEIGHT_SERIF_ITALIC
 }
 /// Type scale: five core steps across all views, largest first.
-pub const TYPE_SEARCH: f32 = 18.5
+pub const TYPE_SEARCH: f32 = 20.5
 /// Row titles in Root and list views.
 priv const TYPE_ROW: f32 = 14.0
 priv const TYPE_BODY: f32 = 12.5
