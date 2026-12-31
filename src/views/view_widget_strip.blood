@@ -191,6 +191,10 @@ priv fn view_emit_widget_strip(
 /// title, its detail in quieter ink, and a quiet right-aligned trailing fact. The trailing fact drops
 /// first when the card is narrow, then the detail.
 priv fn view_emit_widget_text(mut vs: LauncherViewState, aw: ActiveWidget, r: ui.Rect, tx: f32, right_edge: f32, focused: bool, now_s: i64, full_clip: ui.Rect) needs { TextMeasure } {
+    if aw.kind is WidgetKind.Clock {
+        custom_emit_clock_widget_text(mut vs, aw, r, tx, right_edge, focused, full_clip)
+        return ()
+    }
     let ty = r.y + 8.0
     let x = tx
     let (badge, is_mono) = widget_live_badge(aw, now_s)

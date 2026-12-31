@@ -1,0 +1,60 @@
+namespace switchblade
+
+test "Digital Minimal clock formats local 24h/12h time, Chinese date rollover, and UTC offsets" {
+    let base = days_from_civil(2026, 12, 31) * DT_DAY_S + 20 * 3600 + 30 * 60
+    let zh = custom_clock_widget(base, 8 * 3600, LocaleFormat { hour24: true }, UiLang.ZhCN)
+    assert zh.title == "04:30" && zh.detail == "周五 · 1月1日" && zh.trail == "UTC+8"
+    let zh_locale12 = custom_clock_widget(base, 0, LocaleFormat { hour24: false }, UiLang.ZhCN)
+    assert zh_locale12.title == "20:30"
+    let en12 = custom_clock_widget(base, 0, LocaleFormat { hour24: false }, UiLang.En)
+    assert en12.title == "8:30 PM" && en12.detail == "Thu Dec 31" && en12.trail == "UTC"
+    let en = custom_clock_widget(base, -5 * 3600 - 30 * 60, LocaleFormat { hour24: false, date_order: DateOrder.Mdy }, UiLang.En)
+    assert en.title == "3:00 PM" && en.trail == "UTC-5:30" && en.detail == "Thu Dec 31"
+    assert custom_clock_utc_label(5 * 3600 + 30 * 60) == "UTC+5:30"
+    assert widget_kind_from_slug("clock") == Option<WidgetKind>.Some(WidgetKind.Clock)
+    assert widget_kind_from_slug("time") == Option<WidgetKind>.Some(WidgetKind.Clock)
+    assert WidgetConfig.from_slug_list("clock").is_enabled(WidgetKind.Clock)
+    assert !WidgetConfig.default_config().is_enabled(WidgetKind.Clock)
+}
+
+test "Clock card renders as a raw unboxed strip widget without overflow and opens Schedule on activation" {
+    provide { TextMeasure.Proportional } {
+        provide { std.sys.Host } {
+            provide { AppTest } {
+                let host = HostHandle { raw: 0 }
+                let st = test_launcher(ViewMode.Root, true)
+                let now_s = days_from_civil(2026, 12, 31) * DT_DAY_S + 14 * 3600 + 32 * 60
+                st.overrides.ui_lang = UiLang.ZhCN
+                st.live.widgets_cfg = WidgetConfig.from_slug_list("clock,weather")
+                st.weather = WeatherState.demo_in(WeatherUnits.Metric)
+                app_sync_live_widgets(mut st, now_s)
+                assert st.live.root_widgets.len() == 2 && st.live.root_widgets[0].kind is WidgetKind.Clock
+                let vs = LauncherViewState.new()
+                LauncherViewState.settle_motion(mut vs)
+                render_launcher(mut vs, st, FrameOptions { mode: ViewMode.Root, headless: true, hide_row_types: true }, now_s, 1_000_000_000)
+                let snap = build_ui_snapshot(st, vs)
+                assert ui_warnings_json(snap.audit_warnings) == "[]"
+                assert snap.elements.any(|e: UiElement| -> bool { e.uri_key == "widget:clock" && e.label == st.live.root_widgets[0].title && e.subtitle == "周四 · 12月31日" })
+                assert widget_strip_primary_label(st.live.root_widgets[0]) == "Open Schedule"
+                // Time segments sit left of the date and never overlap its first pixel.
+                let vtxt = bytes_into_str(vs.text)
+                let time_right: f32 = 0.0
+                let date_left: f32 = 1_000_000.0
+                for run in vs.buffers.runs {
+                    let lo = run.byte_off.to_u64()
+                    let s = vtxt[lo..(lo + run.byte_len.to_u64())]
+                    let rr = std.simd.f32x4.to_array(run.rect)
+                    if rr[1] > 60.0 && rr[1] < 110.0 {
+                        if s == st.live.root_widgets[0].title[0..1] { time_right = rr[0] + rr[2] }
+                        if s == "周四 · 12月31日" { date_left = rr[0] }
+                    }
+                }
+                assert date_left > time_right
+
+                let card = st.live.root_widgets[0].clone()
+                app_exec_widget_action(mut st, mut vs, host, card, 1_000_000_000)
+                assert st.mode is ViewMode.Schedule
+            }
+        }
+    }
+}

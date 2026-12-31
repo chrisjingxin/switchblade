@@ -163,7 +163,7 @@ priv fn app_handle_mode_nav(mut st: LauncherState, mut vs: LauncherViewState, ho
                         let aw = st.live.root_widgets[idx]
                         st.live.strip_sel = .None
                         match aw.kind {
-                            WidgetKind.Schedule => {
+                            WidgetKind.Schedule | WidgetKind.Clock => {
                                 if !act_cmd && aw.action_url.len() > 0 {
                                     let url = aw.action_url.clone()
                                     app_hide(mut st, host)

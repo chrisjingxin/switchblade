@@ -266,9 +266,9 @@ test "plugin_merge_inline_rows caps per provider, ignores stale query, and gates
     assert pr.inline_menu_actions[1].1 == "copy"
 }
 
-test "PluginWidgetEntry maps to ActiveWidget, respects WIDGET_STRIP_MAX, and keeps 7 built-in slots" {
+test "PluginWidgetEntry maps to ActiveWidget, respects WIDGET_STRIP_MAX, and keeps 8 built-in slots" {
     let cfg = WidgetConfig.default_config()
-    assert cfg.slots.len() == 7
+    assert cfg.slots.len() == 8
     assert !cfg.slots.any(|s: WidgetSlot| -> bool { s.kind is WidgetKind.Plugin })
     assert widget_kind_from_slug("plugin") is .None
 

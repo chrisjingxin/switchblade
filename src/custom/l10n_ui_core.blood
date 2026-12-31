@@ -406,6 +406,7 @@ priv fn l10n_ui_core(raw: str) -> Option<str> {
         "Offline" => .Some("离线")
         "Paused" => .Some("已暂停")
         "Local" => .Some("本地")
+        "Current time and date · Updates every minute" => .Some("当前时间与日期 · 每分钟更新")
         _ => .None
     }
 }

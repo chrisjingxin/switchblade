@@ -365,7 +365,7 @@ priv fn app_handle_mouse_down(mut st: LauncherState, mut vs: LauncherViewState, 
                         app_exec_widget_action(mut st, mut vs, host, aw_c, now_ns)
                     } else {
                         match aw.kind {
-                            WidgetKind.Schedule => app_enter_mode(mut st, mut vs, host, ViewMode.Schedule)
+                            WidgetKind.Schedule | WidgetKind.Clock => app_enter_mode(mut st, mut vs, host, ViewMode.Schedule)
                             WidgetKind.Weather => app_enter_mode(mut st, mut vs, host, ViewMode.Weather)
                             WidgetKind.Clipboard => app_enter_mode(mut st, mut vs, host, ViewMode.Clipboard)
                             WidgetKind.OpenCode => app_activate_oc_widget(mut st, mut vs, host, now_ns)

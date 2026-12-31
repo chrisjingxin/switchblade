@@ -370,7 +370,7 @@ priv fn app_exec_widget_action(mut st: LauncherState, mut vs: LauncherViewState,
         WidgetAction.MediaToggle => app_set_toast(mut st, media_run_command(host, st.home, st.run_mode(), MEDIA_CMD_TOGGLE), now_ns)
         WidgetAction.None => {
             match aw.kind {
-                WidgetKind.Schedule => app_enter_mode(mut st, mut vs, host, ViewMode.Schedule)
+                WidgetKind.Schedule | WidgetKind.Clock => app_enter_mode(mut st, mut vs, host, ViewMode.Schedule)
                 WidgetKind.Price => app_view_price(mut st, mut vs, host)
                 WidgetKind.Weather => app_enter_mode(mut st, mut vs, host, ViewMode.Weather)
                 WidgetKind.Clipboard => app_enter_mode(mut st, mut vs, host, ViewMode.Clipboard)

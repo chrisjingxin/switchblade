@@ -199,7 +199,8 @@ priv fn app_tick_widgets(mut st: LauncherState, host: HostHandle, now_s: i64) ne
     app_refresh_widget_data(mut st, host, now_s, false)
     // Meeting eligibility and clip age change even when the underlying records do not.
     if minute_changed && ((st.live.widgets_cfg.is_enabled(WidgetKind.Schedule) && st.live.schedule.events.len() > 0)
-        || root_widgets_shows(st.live.root_widgets, WidgetKind.Clipboard)) {
+        || root_widgets_shows(st.live.root_widgets, WidgetKind.Clipboard)
+        || root_widgets_shows(st.live.root_widgets, WidgetKind.Clock)) {
         app_sync_live_widgets(mut st, now_s)
         st.dirty = true
     }

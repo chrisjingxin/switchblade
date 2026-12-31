@@ -1,0 +1,96 @@
+/// Digital Minimal local clock card for Root's widget strip. Kept outside upstream widget files;
+/// `widgets.blood` and `view_widget_strip.blood` only carry thin routing hooks.
+namespace switchblade
+
+priv const CUSTOM_CLOCK_WEEKDAYS_ZH: [str; 7] = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+
+/// Compact UTC offset label ("UTC", "UTC+8", "UTC-5:30") for the card's quiet trailing fact.
+pub fn custom_clock_utc_label(tz_offset_s: i64) -> str {
+    if tz_offset_s == 0 { return "UTC" }
+    let sign = if tz_offset_s < 0 { "-" } else { "+" }
+    let abs_s = if tz_offset_s < 0 { 0 - tz_offset_s } else { tz_offset_s }
+    let h = abs_s / 3600
+    let m = (abs_s % 3600) / 60
+    if m == 0 { "UTC$sign$h" } else {
+        let pad = if m < 10 { "0" } else { "" }
+        "UTC$sign$h:${pad}${m}"
+    }
+}
+
+pub fn custom_clock_date_label(now_s: i64, tz_offset_s: i64, fmt: LocaleFormat, lang: UiLang) -> str {
+    let z = dt_floor_div(now_s + tz_offset_s, DT_DAY_S)
+    if lang == UiLang.ZhCN {
+        let (_, m, d) = civil_from_days(z)
+        let wd = CUSTOM_CLOCK_WEEKDAYS_ZH[weekday_index(z)]
+        "${wd} · ${m}月${d}日"
+    } else {
+        dt_short_date_in(z, fmt)
+    }
+}
+
+pub fn custom_clock_widget(now_s: i64, tz_offset_s: i64, fmt: LocaleFormat, lang: UiLang) -> ActiveWidget {
+    // Chinese UI defaults to 24-hour time even when the host locale tag is English.
+    let clock_fmt = if lang == UiLang.ZhCN { LocaleFormat { hour24: true, ..fmt } } else { fmt }
+    ActiveWidget {
+        kind: WidgetKind.Clock,
+        symbol: "clock",
+        title: sched_fmt_clock(now_s, tz_offset_s, clock_fmt),
+        detail: custom_clock_date_label(now_s, tz_offset_s, fmt, lang),
+        trail: custom_clock_utc_label(tz_offset_s),
+        icon_ink: Ink.Quiet,
+    }
+}
+
+/// Digital Minimal text layout: tabular medium time (accent colon), quiet date, faint UTC trail.
+/// Strings are already display-ready, so they are drawn and measured raw (never re-translated).
+priv fn custom_emit_clock_time(mut vs: LauncherViewState, title: str, x: f32, y: f32, focused: bool, clip: ui.Rect) -> f32 needs { TextMeasure } {
+    let ink = if focused { Ink.Title } else { Ink.Text }
+    let wt = WEIGHT_TABULAR_MEDIUM.to_u64()
+    match find_sub_from(title, ":", 0) {
+        .Some(colon) => {
+            let left = title[0..colon]
+            let lw = view_text_w_raw(left, TYPE_LABEL, wt)
+            if lw > 0.0 { view_text_raw(mut vs, ui.Rect { x, y, w: lw, h: 20.0 }, clip, left, TextOptions { size: TYPE_LABEL, weight: WEIGHT_TABULAR_MEDIUM, ink }) }
+            let colon_s = title[colon..colon + 1]
+            let cw = view_text_w_raw(colon_s, TYPE_LABEL, wt)
+            view_text_raw(mut vs, ui.Rect { x: x + lw, y, w: cw, h: 20.0 }, clip, colon_s, TextOptions { size: TYPE_LABEL, weight: WEIGHT_TABULAR_MEDIUM, ink: Ink.Accent })
+            let rest = title[colon + 1..title.len()]
+            let rw = view_text_w_raw(rest, TYPE_LABEL, wt)
+            if rw > 0.0 { view_text_raw(mut vs, ui.Rect { x: x + lw + cw, y, w: rw, h: 20.0 }, clip, rest, TextOptions { size: TYPE_LABEL, weight: WEIGHT_TABULAR_MEDIUM, ink }) }
+            lw + cw + rw
+        }
+        .None => {
+            let tw = view_text_w_raw(title, TYPE_LABEL, wt)
+            if tw > 0.0 { view_text_raw(mut vs, ui.Rect { x, y, w: tw, h: 20.0 }, clip, title, TextOptions { size: TYPE_LABEL, weight: WEIGHT_TABULAR_MEDIUM, ink }) }
+            tw
+        }
+    }
+}
+
+priv fn custom_emit_clock_widget_text(
+    mut vs: LauncherViewState,
+    aw: ActiveWidget,
+    r: ui.Rect,
+    tx: f32,
+    right_edge: f32,
+    focused: bool,
+    clip: ui.Rect,
+) needs { TextMeasure } {
+    let ty = r.y + 8.0
+    let wt = WEIGHT_TABULAR_MEDIUM.to_u64()
+    let title_w = view_text_w_raw(aw.title, TYPE_LABEL, wt)
+    let det_w = if aw.detail.len() > 0 { view_text_w_raw(aw.detail, TYPE_LABEL, 0) } else { 0.0 }
+    let trail_w = if aw.trail.len() > 0 { view_text_w_raw(aw.trail, TYPE_UI, 0) } else { 0.0 }
+    let avail = std.num.max(right_edge - tx, 0.0)
+    let lead = title_w + (if det_w > 0.0 { 6.0 + det_w } else { 0.0 })
+    let show_det = det_w > 0.0 && lead <= avail
+    let used = if show_det { lead } else { title_w }
+    let show_trail = trail_w > 0.0 && used + trail_w + 14.0 <= avail
+    let title_end = tx + custom_emit_clock_time(mut vs, aw.title, tx, ty, focused, clip)
+    if show_det {
+        view_text_raw(mut vs, ui.Rect { x: title_end + 6.0, y: ty, w: det_w, h: 20.0 }, clip, aw.detail, TextOptions { size: TYPE_LABEL, weight: 0, ink: Ink.Quiet })
+    }
+    if show_trail {
+        view_text_raw(mut vs, ui.Rect { x: right_edge - trail_w, y: ty, w: trail_w, h: 20.0 }, clip, aw.trail, TextOptions { size: TYPE_UI, weight: 0, align: 2, ink: Ink.Faint })
+    }
+}

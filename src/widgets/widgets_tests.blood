@@ -296,7 +296,7 @@ test "WidgetConfig TSV round-trips plugin slots, preserves order, and rejects in
     let raw = "SWITCHBLADE_WIDGETS_V1\nPRICE\tETH\nSLOT\tplugin:hackernews/top-story\t1\nSLOT\tweather\t1\nSLOT\tplugin:github/prs\t0\nSLOT\tplugin:hackernews/top-story\t0\nSLOT\tplugin:bad\t1\nSLOT\tplugin:a/b/c\t1\nSLOT\tplugin:Bad/Name\t1\nSLOT\tplugin:\t1\nSLOT\tschedule\t0\n"
     let cfg = WidgetConfig.decode_tsv(raw)
     assert cfg.price_symbol == "ETH"
-    assert cfg.slots.len() == 9
+    assert cfg.slots.len() == 10
     assert cfg.slots[0].kind is WidgetKind.Plugin && cfg.slots[0].plugin_key == "hackernews/top-story" && cfg.slots[0].enabled
     assert cfg.slots[1].kind is WidgetKind.Weather && cfg.slots[1].enabled
     assert cfg.slots[2].kind is WidgetKind.Plugin && cfg.slots[2].plugin_key == "github/prs" && !cfg.slots[2].enabled
@@ -311,7 +311,7 @@ test "WidgetConfig TSV round-trips plugin slots, preserves order, and rejects in
 
     // Legacy built-in-only config remains unchanged.
     let legacy = WidgetConfig.decode_tsv("SWITCHBLADE_WIDGETS_V1\nSLOT\tweather\t1\nSLOT\tschedule\t0\n")
-    assert legacy.slots.len() == 7 && !legacy.slots.any(|s: WidgetSlot| -> bool { s.kind is WidgetKind.Plugin })
+    assert legacy.slots.len() == 8 && !legacy.slots.any(|s: WidgetSlot| -> bool { s.kind is WidgetKind.Plugin })
 }
 
 test "Root Widgets lists plugin widgets, toggles and reorders them ahead of built-ins within the 3-card cap, and scrolls cleanly" {
@@ -331,7 +331,7 @@ test "Root Widgets lists plugin widgets, toggles and reorders them ahead of buil
             ]
 
             app_enter_mode(mut st, mut vs, host, ViewMode.Widgets)
-            assert widget_row_count(st) == 9
+            assert widget_row_count(st) == 10
             // Populate cached card for Hacker News.
             st.live.plugin_root.plugin_widgets[0].card = .Some(plugin.WidgetCard {
                 title: "Hacker News",
@@ -341,22 +341,22 @@ test "Root Widgets lists plugin widgets, toggles and reorders them ahead of buil
             })
             app_sync_live_widgets(mut st, 1000)
 
-            // Built-in cards fill all 3 spots; plugin rows sit at 7 and 8 and report overflow.
+            // Built-in cards fill all 3 spots; plugin rows sit at 8 and 9 and report overflow.
             assert st.live.root_widgets.len() == WIDGET_STRIP_MAX
             assert !st.live.root_widgets.any(|aw: ActiveWidget| -> bool { aw.kind is WidgetKind.Plugin })
-            let hn_row = widget_display_row(st, 7)
+            let hn_row = widget_display_row(st, 8)
             assert hn_row.kind is WidgetKind.Plugin && hn_row.title == "Hacker News" && hn_row.symbol == "newspaper"
             assert hn_row.uri_key == "widget:plugin:hackernews/top-story" && hn_row.enabled
             assert std.text.contains(hn_row.desc, "Move up to show")
-            let gh_row = widget_display_row(st, 8)
+            let gh_row = widget_display_row(st, 9)
             assert gh_row.title == "Review Requests" && std.text.contains(gh_row.desc, "GitHub plugin")
 
-            // Scrolling to row 8 keeps rendering, hit-testing, and snapshot audit clean.
-            st.selected = 8
-            st.scroll_y = widgets_list_viewport(9).reveal(0.0, 8)
+            // Scrolling to row 9 keeps rendering, hit-testing, and snapshot audit clean.
+            st.selected = 9
+            st.scroll_y = widgets_list_viewport(10).reveal(0.0, 9)
             assert st.scroll_y > 0.0
-            let ry8 = widgets_list_viewport(9).row_y(st.scroll_y, 8)
-            assert app_hit_mode_row(st, ROW_TEXT_X, ry8 + WIDGET_ROW_H * 0.5) == Option<u64>.Some(8)
+            let ry9 = widgets_list_viewport(10).row_y(st.scroll_y, 9)
+            assert app_hit_mode_row(st, ROW_TEXT_X, ry9 + WIDGET_ROW_H * 0.5) == Option<u64>.Some(9)
             provide { TextMeasure.Proportional } {
                 LauncherViewState.settle_motion(mut vs)
                 render_launcher(mut vs, st, FrameOptions { mode: ViewMode.Widgets, headless: true }, 1000, 1_000_000_000)
@@ -367,9 +367,9 @@ test "Root Widgets lists plugin widgets, toggles and reorders them ahead of buil
                 })
             }
 
-            // Move Hacker News (row 7) up to row 0 with Alt+Up; it now leads the 3-card strip and pushes OpenCode out.
-            st.selected = 7
-            for step: u64 in 0..7 {
+            // Move Hacker News (row 8) up to row 0 with Alt+Up; it now leads the 3-card strip and pushes OpenCode out.
+            st.selected = 8
+            for step: u64 in 0..8 {
                 app_handle_key(mut st, mut vs, host, KEY_UP, MOD_ALT, 10 + step)
             }
             assert st.selected == 0 && st.scroll_y == 0.0
@@ -415,8 +415,8 @@ test "disabled and uninstalled plugin widget slots stay hidden without shifting 
             app_sync_live_widgets(mut st, 1000)
 
             // Uninstalled plugin is hidden; Hacker News is visible at row 0 (still off); Price is at row 1.
-            assert st.live.widgets_cfg.slots.len() == 9
-            assert widget_row_count(st) == 8
+            assert st.live.widgets_cfg.slots.len() == 10
+            assert widget_row_count(st) == 9
             assert widget_display_row(st, 0).plugin_key == "hackernews/top-story" && !widget_display_row(st, 0).enabled
             assert widget_display_row(st, 1).kind is WidgetKind.Price
             assert settings_widgets_label(st.live.widgets_cfg, st.live.plugin_root.plugin_widgets, st.overrides) == "2 enabled"
@@ -427,7 +427,7 @@ test "disabled and uninstalled plugin widget slots stay hidden without shifting 
             let _ = OverrideStore.set_ext_on(mut st.overrides, "ext:hackernews", false)
             app_plugin_sync_widgets(mut st, host)
             app_sync_live_widgets(mut st, 1001)
-            assert widget_row_count(st) == 7
+            assert widget_row_count(st) == 8
             assert widget_display_row(st, 0).kind is WidgetKind.Price
             assert widget_display_row(st, 1).kind is WidgetKind.Weather
             st.selected = 0
@@ -444,7 +444,7 @@ test "disabled and uninstalled plugin widget slots stay hidden without shifting 
             // Re-enabling the pack restores Hacker News at its saved position and disabled state.
             let _ = OverrideStore.set_ext_on(mut st.overrides, "ext:hackernews", true)
             app_enter_mode(mut st, mut vs, host, ViewMode.Widgets)
-            assert widget_row_count(st) == 8
+            assert widget_row_count(st) == 9
             assert widget_display_row(st, 0).plugin_key == "hackernews/top-story" && !widget_display_row(st, 0).enabled
             assert widget_display_row(st, 1).kind is WidgetKind.Weather
             assert widget_display_row(st, 2).kind is WidgetKind.Price
