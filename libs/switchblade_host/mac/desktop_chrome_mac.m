@@ -1,6 +1,7 @@
 // Panel chrome: window drag, Liquid Glass knobs bridge, NSStatusItem menu bar, live Dock icon & TCC/Spotlight prefs
 // (libs/switchblade_host/mac/desktop_chrome_mac.m).
 #include "desktop_internal.h"
+#include "custom_glass_style_mac.h"
 #include "panel_placement.h"
 #include <crt_externs.h>
 #include <errno.h>
@@ -54,7 +55,7 @@ static void apply_native_glass_knobs(SwitchbladeDesktop *d) {
         .tint_alpha = tint > 0.002f ? g2_clampf01(tint) : 0.0f,
         .corner_radius = d->corner_radius,
         .tint_rgb = ((uint32_t)tr << 16) | ((uint32_t)tg << 8) | (uint32_t)tb,
-        .style = (!hc && k->native_style >= 0.5f) ? GlassStyle_Clear : GlassStyle_Regular,
+        .style = (!hc && custom_glass_style_is_clear(k)) ? GlassStyle_Clear : GlassStyle_Regular,
         .appearance = is_light ? GlassAppearance_Light : GlassAppearance_Dark,
     };
     (void)blood_ui_set_glass(d->host, &uk, 1u);

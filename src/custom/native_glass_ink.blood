@@ -10,6 +10,26 @@ priv fn custom_is_pure_native_glass(g: GlassConfig) -> bool {
     g.glass_opacity >= 0.55 && g.backdrop_frost <= 0.002 && g.fill_alpha <= 0.002 && g.rim_alpha <= 0.002 && g.edge_glow <= 0.002 && g.inner_wash <= 0.002
 }
 
+/// True when `g` is system frost: a behind-window `Popover` material with no native glass or
+/// Metal fill. Tint and a hairline rim are free. No built-in preset has an empty Metal fill.
+@budget(max_heap_allocs: 0)
+priv fn custom_is_system_frost(g: GlassConfig) -> bool {
+    g.glass_opacity <= 0.002 && g.backdrop_frost > 0.002 && g.fill_alpha <= 0.002
+}
+
+/// The `ui.GlassStyle` to send the window host: with native glass off, Clear selects system frost.
+/// Mirrors `custom_glass_style_mac.h`.
+@budget(max_heap_allocs: 0)
+priv fn custom_glass_style_is_clear(g: GlassConfig) -> bool {
+    if g.glass_opacity > 0.002 { g.native_style is NativeGlassStyle.Clear } else { custom_is_system_frost(g) }
+}
+
+/// True when text sits straight on a system material, with nothing of ours painted under it.
+@budget(max_heap_allocs: 0)
+priv fn custom_is_clear_surface(g: GlassConfig) -> bool {
+    custom_is_pure_native_glass(g) || custom_is_system_frost(g)
+}
+
 /// Stronger neutral ink hierarchy over translucent native Liquid Glass, especially for
 /// trailing annotations and secondary metadata (`Ink.Quiet` / `Ink.Faint`).
 @budget(max_heap_allocs: 0)
@@ -41,12 +61,12 @@ priv fn custom_native_glass_run_pol(th: Palette, ink: Ink) -> u8 {
     if th.mode == Theme.Light { ui.RUN_ON_LIGHT } else { ui.RUN_ON_DARK }
 }
 
-/// Adapt a pure native `NSGlassEffectView` config to follow the active appearance (`theme`),
+/// Adapt a pure native glass or system frost config to follow the active appearance (`theme`),
 /// flipping its neutral tint base (`fill_r/g/b`), shadow, and selection pill between Light and
 /// Dark while keeping `glass_opacity`, `native_style`, and `native_tint` intact.
 @budget(max_heap_allocs: 0)
 priv fn custom_adapt_native_glass(g: GlassConfig, theme: Theme) -> GlassConfig {
-    if !custom_is_pure_native_glass(g) || glass_theme(g) == theme { return g }
+    if !custom_is_clear_surface(g) || glass_theme(g) == theme { return g }
     let out = g
     if theme == Theme.Dark {
         out.fill_r = 16

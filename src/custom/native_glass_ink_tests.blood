@@ -1,0 +1,26 @@
+/// System frost is a clear surface that follows the appearance; built-in presets are not.
+namespace switchblade
+
+priv fn ng_frost() -> GlassConfig {
+    GlassConfig {
+        preset: GlassPreset.Custom4, glass_opacity: 0.0, backdrop_frost: 0.964, native_tint: 0.30, fill_alpha: 0.0,
+        rim_alpha: 0.05, fill_r: 230, fill_g: 230, fill_b: 230, rim_r: 32, rim_g: 32, rim_b: 32,
+    }
+}
+
+test "System frost takes high-contrast inks and follows the appearance" {
+    let frost = ng_frost()
+    assert custom_is_clear_surface(frost) && custom_glass_style_is_clear(frost)
+    let dark = custom_adapt_native_glass(frost, Theme.Dark)
+    assert glass_theme(dark) == Theme.Dark
+    assert custom_is_system_frost(dark) && dark.rim_alpha == frost.rim_alpha
+}
+
+test "Built-in presets keep their own sheet and inks" {
+    for preset in [GlassPreset.Mist, GlassPreset.Dusk, GlassPreset.Obsidian, GlassPreset.Carbon, GlassPreset.Solid] {
+        for theme in [Theme.Light, Theme.Dark] {
+            let g = GlassConfig.for_preset_in(preset, theme)
+            assert !custom_is_clear_surface(g) && !custom_glass_style_is_clear(g)
+        }
+    }
+}

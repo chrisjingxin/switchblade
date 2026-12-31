@@ -484,7 +484,7 @@ priv fn to_ui_glass_knobs(k: switchblade_host.SwitchbladeGlassKnobs, corner_radi
         tint_alpha: if tint_capped > 0.002 { std.num.clamp(tint_capped, 0.0, 1.0) } else { 0.0 },
         corner_radius,
         tint_rgb: glass_pack_rgb(g.fill_r, g.fill_g, g.fill_b),
-        style: if !high_contrast && k.native_style >= 0.5 { ui.GlassStyle.Clear } else { ui.GlassStyle.Regular },
+        style: if !high_contrast && custom_glass_style_is_clear(g) { ui.GlassStyle.Clear } else { ui.GlassStyle.Regular },
         appearance: if is_light { ui.GlassAppearance.Light } else { ui.GlassAppearance.Dark },
     }
 }

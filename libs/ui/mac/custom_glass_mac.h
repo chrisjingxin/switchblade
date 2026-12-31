@@ -3,6 +3,7 @@
 #pragma once
 #import <Cocoa/Cocoa.h>
 #import <CoreGraphics/CoreGraphics.h>
+#import <QuartzCore/QuartzCore.h>
 #include <stdbool.h>
 
 // Pure native Liquid Glass mode: active when macOS 26+ NSGlassEffectView is dominant
@@ -30,6 +31,29 @@ static inline void custom_apply_pure_native_glass(
     }
     if (root && glass_view && !NSEqualRects(glass_view.frame, root.bounds)) {
         glass_view.frame = root.bounds;
+    }
+}
+
+// System frost: frost with no native glass, marked by a Clear style (see custom_glass_style_mac.h).
+// Uses AppKit's Popover material with a softer color boost; every other frost stays on upstream's
+// tuned HUD material.
+static inline void custom_apply_system_frost(NSVisualEffectView *frost, bool want_frost, bool want_glass, bool clear_style) {
+    bool system = want_frost && !want_glass && clear_style;
+    NSVisualEffectMaterial material = system ? NSVisualEffectMaterialPopover : NSVisualEffectMaterialHUDWindow;
+    if (frost && frost.material != material) frost.material = material;
+}
+
+// Popover boosts color behind it 2x, which turns a saturated window into a hard band.
+static inline void custom_tune_system_frost(NSVisualEffectMaterial material, CALayer *backdrop) {
+    if (material != NSVisualEffectMaterialPopover) return;
+    @try {
+        for (id filter in backdrop.filters) {
+            if (![[filter valueForKey:@"name"] isEqual:@"colorSaturate"]) continue;
+            [backdrop setValue:@1.4 forKeyPath:@"filters.colorSaturate.inputAmount"];
+            break;
+        }
+    } @catch (NSException *e) {
+        (void)e;
     }
 }
 

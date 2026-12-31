@@ -544,6 +544,7 @@ static CALayer *frost_backdrop_layer(CALayer *layer, int depth) {
     if (!(self.blurRadius > 0.0)) return;
     CALayer *backdrop = frost_backdrop_layer(self.layer, 0);
     if (!backdrop) return;
+    custom_tune_system_frost(self.material, backdrop);
     @try {
         for (id filter in backdrop.filters) {
             if (![[filter valueForKey:@"name"] isEqual:@"gaussianBlur"]) continue;
@@ -693,6 +694,7 @@ static void apply_glass_to_root(MacShell *s, NSView *root) {
 
     UiFrostView *frost = s->frost_view;
     if (frost) {
+        custom_apply_system_frost(frost, want_frost, want_glass, k->style == GlassStyle_Clear);
         CGFloat blur = want_frost ? frost_blur_radius(fop) : 0.0;
         NSAppearanceName cur_frost_ap = frost.appearance.name;
         bool frost_ap_changed = prev_frost_ap != cur_frost_ap && ![prev_frost_ap isEqualToString:cur_frost_ap];
